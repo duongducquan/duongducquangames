@@ -291,6 +291,8 @@ export class World {
     this.motes = [];
     this.islets = [];
     this.fireflies = [];
+    this.platforms = []; // sàn bước được {x1,z1,x2,z2,y} (toạ độ world)
+    this.walls = []; // tường chắn {x1,z1,x2,z2,y1,y2} (AABB, đẩy ngang)
     this.time = 0;
     this.onPortal = null; // callback(portal) do main gán
   }
@@ -645,7 +647,7 @@ export class World {
       for (const q2 of placed) if (Math.hypot(q2.x - x, q2.z - z) < 12) return;
       for (const np of def.npcs) if (Math.hypot(np.x - x, np.z - z) < 9) return;
       const w = 3.4 + rng() * 1.8;
-      placed.push({ x, z });
+      placed.push({ x, z, ry });
       const r2 = rng();
       const kind = r2 < 0.4 ? 'home_a' : r2 < 0.7 ? 'home_b' : r2 < 0.84 ? 'tavern' : r2 < 0.93 ? 'market' : 'tower_a';
       def.structures.push({ t: 'houseGlb', x, z, ry, a: { w, kind } });
@@ -687,6 +689,56 @@ export class World {
       for (const [kind, off] of STALL) {
         const ox = Math.cos(a + Math.PI / 2) * off, oz = Math.sin(a + Math.PI / 2) * off;
         def.structures.push({ t: 'glbProp', x: cx + ox, z: cz + oz, ry: a + Math.PI / 2, a: { kind, s: kind === 'tent' ? 1.5 : 1 } });
+      }
+    }
+
+    // giếng + đống rơm quanh quảng trường chợ — như thế giới tu tiên
+    for (let k = 0; k < 2; k++) {
+      const a = 0.8 + k * 2.6;
+      const wx2 = Math.cos(a) * 44, wz2 = -150 + Math.sin(a) * 44;
+      if (island.heightAt(wx2, wz2) >= 0.5) def.structures.push({ t: 'houseGlb', x: wx2, z: wz2, ry: -a + Math.PI / 2, a: { kind: 'well' } });
+    }
+    for (let k = 0; k < 8; k++) {
+      const a = rng() * Math.PI * 2, R2 = 58 + rng() * 28;
+      const gx = Math.cos(a) * R2, gz = -150 + Math.sin(a) * R2;
+      if (island.heightAt(gx, gz) < 0.5) continue;
+      def.structures.push({ t: 'houseGlb', x: gx, z: gz, ry: rng() * Math.PI * 2, a: { kind: 'grain' } });
+    }
+
+    // nội thất GLB bên trong mỗi nhà (giường = pallet, thùng, giá vũ khí, xô nước)
+    const IN_KINDS = ['pallet', 'crate_b_small', 'barrel', 'weaponrack', 'bucket_water'];
+    for (const h of placed) {
+      if (rng() < 0.45) continue;
+      const n3 = 2 + (rng() * 2 | 0);
+      for (let i = 0; i < n3; i++) {
+        const ox = 0.15 + rng() * 1.1, oz = (rng() - 0.5) * 1.9;
+        const px = h.x + ox * Math.cos(h.ry) + oz * Math.sin(h.ry);
+        const pz = h.z - ox * Math.sin(h.ry) + oz * Math.cos(h.ry);
+        def.structures.push({ t: 'glbProp', x: px, z: pz, ry: rng() * Math.PI * 2, a: { kind: IN_KINDS[(rng() * IN_KINDS.length) | 0], s: 1 } });
+      }
+    }
+
+    // tháp: thang xoắn GLB quanh thân + bậc bước được lên đỉnh
+    for (const s of def.structures) {
+      if (s.t !== 'houseGlb' || s.a?.kind !== 'tower_a') continue;
+      const gy = island.heightAt(s.x, s.z) + def.center.y;
+      const cx0 = def.center.x, cz0 = def.center.z;
+      for (let k = 0; k < 10; k++) {
+        const a2 = -0.31 + k * 0.62;
+        const sx = cx0 + s.x + Math.cos(a2) * 2.9, sz = cz0 + s.z + Math.sin(a2) * 2.9;
+        this.platforms.push({ x1: sx - 0.75, z1: sz - 0.75, x2: sx + 0.75, z2: sz + 0.75, y: gy + 0.55 + k * 1.05 });
+      }
+      const aTop = -0.31 + 9 * 0.62;
+      const tx = cx0 + s.x + Math.cos(aTop) * 1.2, tz = cz0 + s.z + Math.sin(aTop) * 1.2;
+      this.platforms.push({ x1: tx - 1.4, z1: tz - 1.4, x2: tx + 1.4, z2: tz + 1.4, y: gy + 10.6 });
+      for (let k = 0; k < 5; k++) {
+        const a2 = 0.31 + k * 1.24;
+        def.structures.push({
+          t: 'glbProp',
+          x: s.x + Math.cos(a2) * 3.3, z: s.z + Math.sin(a2) * 3.3,
+          ry: -a2 + Math.PI / 2,
+          a: { kind: 'ladder', y: island.heightAt(s.x, s.z) - 0.1 + k * 2.1, rx: -0.45, s: 1 }
+        });
       }
     }
 
@@ -917,6 +969,16 @@ export class World {
     return island.heightAt(wx - island.def.center.x, wz - island.def.center.z) + island.def.center.y;
   }
 
+  // mặt đất thực = terrain hoặc sàn nội thất/thang nếu chân đang ở trên đó
+  groundAt(wx, wz, curY) {
+    let g = this.heightAt(wx, wz);
+    for (const p of this.platforms) {
+      if (wx < p.x1 || wx > p.x2 || wz < p.z1 || wz > p.z2) continue;
+      if (curY >= p.y - 0.55 && p.y > g) g = p.y; // bước lên được bậc ~0.55
+    }
+    return g;
+  }
+
   applyEnv(key) {
     const def = this.islands.get(key).def;
     engine.setSky(def.sky.top, def.sky.bottom, def.sky.fog, def.sky.fogD);
@@ -1004,10 +1066,15 @@ export class World {
       pos.z = cz + dz / d * max;
     }
 
-    // Va chạm công trình (pagoda, house, statue, monument)
+    // Va chạm công trình (pagoda, house, statue, monument) + giếng/rơm
     for (const s of island.def.structures || []) {
-      const rMap = { pagoda: 3.1, house: 2.3, houseGlb: 2.6, statue: 1.4, monument: 1.5 };
-      const baseR = rMap[s.t];
+      const rMap = { pagoda: 3.1, house: 2.3, statue: 1.4, monument: 1.5, well: 0.95, grain: 1.5 };
+      const kind = s.a?.kind;
+      if (s.t === 'houseGlb') {
+        if (kind === 'well' || kind === 'grain') rMap.houseGlb = kind === 'well' ? 0.95 : 1.5;
+        else continue; // nhà enterable: chặn bằng tường AABB bên dưới
+      }
+      const baseR = rMap[s.t] ?? rMap.houseGlb;
       if (!baseR) continue;
       const sx = cx + s.x, sz = cz + s.z;
       const groundY = island.heightAt(s.x, s.z) + cy;
@@ -1019,6 +1086,26 @@ export class World {
         const od = Math.sqrt(od2);
         pos.x = sx + (ox / od) * r;
         pos.z = sz + (oz / od) * r;
+      }
+    }
+
+    // tường nhà/tháp: AABB đẩy ngang khi thân người giao với tường
+    for (const w of this.walls) {
+      if (pos.y > w.y2 - 0.35 || pos.y + 1.5 < w.y1) continue;
+      if (pos.x < w.x1 - bodyRadius || pos.x > w.x2 + bodyRadius) continue;
+      if (pos.z < w.z1 - bodyRadius || pos.z > w.z2 + bodyRadius) continue;
+      const inside = pos.x > w.x1 && pos.x < w.x2 && pos.z > w.z1 && pos.z < w.z2;
+      if (inside) { // lọt sâu vào tường: đẩy ra theo cạnh gần nhất
+        const dl = pos.x - w.x1, dr = w.x2 - pos.x, db = pos.z - w.z1, df = w.z2 - pos.z;
+        const m = Math.min(dl, dr, db, df);
+        if (m === dl) pos.x = w.x1 - bodyRadius; else if (m === dr) pos.x = w.x2 + bodyRadius;
+        else if (m === db) pos.z = w.z1 - bodyRadius; else pos.z = w.z2 + bodyRadius;
+      } else { // giao mép: đẩy ra theo trục xâm nhập nhỏ nhất
+        const pxl = w.x1 - bodyRadius - pos.x, pxr = pos.x - (w.x2 + bodyRadius);
+        const pzb = w.z1 - bodyRadius - pos.z, pzf = pos.z - (w.z2 + bodyRadius);
+        const m = Math.max(pxl, pxr, pzb, pzf);
+        if (m === pxl) pos.x = w.x1 - bodyRadius; else if (m === pxr) pos.x = w.x2 + bodyRadius;
+        else if (m === pzb) pos.z = w.z1 - bodyRadius; else pos.z = w.z2 + bodyRadius;
       }
     }
   }

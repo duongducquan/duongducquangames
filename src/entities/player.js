@@ -281,7 +281,7 @@ export class Player extends Entity {
       const dn = (input.down('dodge') ? 1 : 0) + (input.touchFlyDown ? 1 : 0);
       this.pos.y += (up - dn) * 8 * dt;
       this.mp -= dt * (2 + this.state.realm);
-      const gh = world.heightAt(this.pos.x, this.pos.z);
+      const gh = world.groundAt(this.pos.x, this.pos.z, this.pos.y);
       if (this.pos.y < gh + 0.1) { this.pos.y = gh + 0.1; this.flying = false; this.swordMount.visible = false; }
       if (this.pos.y > gh + 60) this.pos.y = gh + 60;
     } else if (this.meditating) {
@@ -290,7 +290,7 @@ export class Player extends Entity {
     } else {
       this.vel.y += GRAV * dt;
       this.pos.y += this.vel.y * dt;
-      const gh = world.heightAt(this.pos.x, this.pos.z);
+      const gh = world.groundAt(this.pos.x, this.pos.z, this.pos.y);
       if (this.pos.y <= gh) {
         if (this.vel.y < -14) this.takeDamage(Math.floor(-this.vel.y * 2.2), true);
         this.pos.y = gh;

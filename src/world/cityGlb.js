@@ -8,19 +8,32 @@ const KINDS = {
   home_b: { h: 5.4 },
   tavern: { h: 6.4 },
   market: { h: 5.2 },
-  tower_a: { h: 11 }
+  tower_a: { h: 11 },
+  well: { h: 2.6 },
+  grain: { h: 1.7 },
+  bridge_a: { h: 2.2 },
+  bridge_b: { h: 2.2 },
+  fence_wood: { h: 1.2 },
+  fence_wood_gate: { h: 1.4 },
+  fence_stone: { h: 1.2 },
+  stage_a: { h: 3 },
+  scaffolding: { h: 4 },
+  ruined: { h: 3.4 },
+  wall_straight: { h: 3.6 }
 };
 
 // đồ phố: chiều cao đích theo loại (x user scale)
 const PROPS = {
   barrel: 1.1, sack: 0.8, crate_A_big: 1.2, crate_A_small: 0.7, pallet: 0.5,
-  resource_lumber: 1.2, resource_stone: 1.3, wheelbarrow: 1.2, tent: 3.2, weaponrack: 2.2
+  resource_lumber: 1.2, resource_stone: 1.3, wheelbarrow: 1.2, tent: 3.2, weaponrack: 2.2,
+  ladder: 2.6, flag_blue: 3, flag_red: 3, bucket_water: 0.5, bucket_empty: 0.5,
+  bucket_arrows: 0.6, crate_b_big: 1.1, crate_b_small: 0.7, crate_long: 0.8, crate_open: 0.8, target: 1.8
 };
 
 const ISLAND_VARIANTS = ['mountain_A_grass_trees', 'mountain_B_grass_trees', 'mountain_C_grass_trees'];
-const NATURE_TREES = { trees_A_medium: 170, trees_B_medium: 120, tree_single_A: 45, tree_single_B: 40 };
-const NATURE_ROCKS = { rock_single_A: 26, rock_single_B: 22, rock_single_C: 18 };
-const NATURE_WATER = { waterlily_A: 20, waterplant_A: 18 };
+const NATURE_TREES = { trees_A_medium: 170, trees_B_medium: 120, tree_single_A: 45, tree_single_B: 40, trees_A_large: 22, trees_B_large: 18, tree_cut_a: 20, tree_cut_b: 16 };
+const NATURE_ROCKS = { rock_single_A: 26, rock_single_B: 22, rock_single_C: 18, rock_d: 14, rock_e: 12 };
+const NATURE_WATER = { waterlily_A: 20, waterplant_A: 18, waterlily_b: 14, waterplant_b: 12, waterplant_c: 10 };
 
 // gộp toàn bộ mesh của 1 glb thành 1 geometry (gốc đáy) + 1 material
 function prepGlb(glb) {
@@ -71,15 +84,24 @@ function instancedMesh(prep, count) {
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _sc = new THREE.Vector3(), _p = new THREE.Vector3();
 // đặt instance: đáy model chạm y0, scale theo chiều cao đích
-function placeAt(inst, i, prep, x, y0, z, ry, targetH) {
+function placeAt(inst, i, prep, x, y0, z, ry, targetH, rx) {
   const size = prep.geo.userData.size;
   const scale = targetH / Math.max(0.1, size.y);
   _p.set(x, y0 - prep.geo.userData.baseY * scale, z);
-  _e.set(0, ry || 0, 0);
+  _e.set(rx || 0, ry || 0, 0);
   _q.setFromEuler(_e);
   _sc.setScalar(scale);
   _m.compose(_p, _q, _sc);
   inst.setMatrixAt(i, _m);
+}
+
+// đếm trước tổng instance pallet cần cho sàn gác + bậc thang của mọi nhà enterable
+function loftPlan(prep, s) {
+  const size = prep.geo.userData.size;
+  const scale = KINDS[s.a.kind].h / Math.max(0.1, size.y);
+  const w = size.x * scale, d = size.z * scale;
+  const cols = Math.max(1, Math.floor(w - 0.7)), rows = Math.max(1, Math.floor(d - 0.7));
+  return { w, d, cols, rows, pallets: cols * rows + 6 };
 }
 
 function buildHouses(world, prepped) {
@@ -90,11 +112,21 @@ function buildHouses(world, prepped) {
     const byKind = {};
     for (const s of slots) (byKind[s.a?.kind || 'home_a'] ||= []).push(s);
     const fallback = [];
+    const palletPlan = []; // {x,y,z,ry,th} mọi pallet nội thất của đảo
     for (const [kind, list] of Object.entries(byKind)) {
       const prep = prepped[kind];
       if (!prep) { fallback.push(...list); continue; }
       const inst = instancedMesh(prep, list.length);
-      list.forEach((s, i) => placeAt(inst, i, prep, s.x, island.heightAt(s.x, s.z) - 0.15, s.z, s.ry || 0, KINDS[kind].h));
+      list.forEach((s, i) => {
+        placeAt(inst, i, prep, s.x, island.heightAt(s.x, s.z) - 0.15, s.z, s.ry || 0, KINDS[kind].h);
+        if (kind !== 'well' && kind !== 'grain') registerInterior(world, island, s, prep, prepped, palletPlan);
+      });
+      island.group.add(inst);
+    }
+    // sàn gác + bậc thang nội thất: 1 InstancedMesh pallet cho cả đảo
+    if (palletPlan.length && prepped.pallet) {
+      const inst = instancedMesh(prepped.pallet, palletPlan.length);
+      palletPlan.forEach((p, i) => placeAt(inst, i, prepped.pallet, p.x, p.y, p.z, p.ry, p.th));
       island.group.add(inst);
     }
     // model thiếu -> hộp thủ tục như cũ
@@ -108,6 +140,59 @@ function buildHouses(world, prepped) {
   }
 }
 
+// nhà đi vào được: tường AABB (chừa cửa trước + sau), sàn bước được,
+// gác lửng (pallet) + bậc thang pallet dọc tường trái
+function registerInterior(world, island, s, prep, prepped, palletPlan) {
+  const def = island.def;
+  const size = prep.geo.userData.size;
+  const scale = KINDS[s.a.kind].h / Math.max(0.1, size.y);
+  const w = size.x * scale, d = size.z * scale;
+  const cx = def.center.x + s.x, cz = def.center.z + s.z, cy = def.center.y;
+  const gy = cy + island.heightAt(s.x, s.z) - 0.09; // mặt sàn nội thất
+  const ry = s.ry || 0, c = Math.cos(ry), sn = Math.sin(ry);
+  const W = (lx, lz) => ({ x: cx + lx * c + lz * sn, z: cz - lx * sn + lz * c });
+  const wall = (lx1, lz1, lx2, lz2) => {
+    const a2 = W(lx1, lz1), b2 = W(lx2, lz2), t2 = 0.32;
+    world.walls.push({
+      x1: Math.min(a2.x, b2.x) - t2, x2: Math.max(a2.x, b2.x) + t2,
+      z1: Math.min(a2.z, b2.z) - t2, z2: Math.max(a2.z, b2.z) + t2,
+      y1: gy - 0.3, y2: gy + KINDS[s.a.kind].h * 0.72
+    });
+  };
+  const dw = 0.8; // nửa bề ngang cửa
+  wall(-w / 2, d / 2, -dw, d / 2); wall(dw, d / 2, w / 2, d / 2); // trước (cửa)
+  wall(-w / 2, -d / 2, -dw, -d / 2); wall(dw, -d / 2, w / 2, -d / 2); // sau (cửa)
+  wall(-w / 2, -d / 2, -w / 2, d / 2); // trái
+  wall(w / 2, -d / 2, w / 2, d / 2); // phải
+  // sàn bước được
+  const p1 = W(-w / 2 + 0.25, -d / 2 + 0.25), p2 = W(w / 2 - 0.25, d / 2 - 0.25);
+  world.platforms.push({
+    x1: Math.min(p1.x, p2.x), x2: Math.max(p1.x, p2.x),
+    z1: Math.min(p1.z, p2.z), z2: Math.max(p1.z, p2.z), y: gy + 0.08
+  });
+  if (KINDS[s.a.kind].h < 4.5) return; // well/grain/bridge: không gác lửng
+  // bậc thang pallet dọc tường trái (đi bộ lên được, mỗi bậc ~0.4)
+  const steps = 6;
+  for (let k = 0; k < steps; k++) {
+    const st = W(-w / 2 + 0.5, -d / 2 + 0.55 + k * 0.5);
+    const sy = gy + 0.12 + k * 0.4;
+    palletPlan.push({ x: st.x, y: sy, z: st.z, ry, th: 0.4 });
+    world.platforms.push({ x1: st.x - 0.45, z1: st.z - 0.45, x2: st.x + 0.45, z2: st.z + 0.45, y: sy + 0.28 });
+  }
+  // gác lửng: lưới pallet phủ sàn 2
+  const loftY = gy + 2.42;
+  const { cols, rows } = loftPlan(prep, s);
+  for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
+    const lt = W(-w / 2 + 0.75 + i, -d / 2 + 0.75 + j);
+    palletPlan.push({ x: lt.x, y: loftY, z: lt.z, ry, th: 0.35 });
+  }
+  const q1 = W(-w / 2 + 0.3, -d / 2 + 0.3), q2 = W(w / 2 - 0.3, d / 2 - 0.3);
+  world.platforms.push({
+    x1: Math.min(q1.x, q2.x), x2: Math.max(q1.x, q2.x),
+    z1: Math.min(q1.z, q2.z), z2: Math.max(q1.z, q2.z), y: loftY + 0.24
+  });
+}
+
 // đồ phố (thùng, bao, lều chợ...) từ slot t:'glbProp'
 function buildProps(world, prepped) {
   for (const island of world.islands.values()) {
@@ -119,7 +204,9 @@ function buildProps(world, prepped) {
       const prep = prepped[kind];
       if (!prep) continue;
       const inst = instancedMesh(prep, list.length);
-      list.forEach((s, i) => placeAt(inst, i, prep, s.x, island.heightAt(s.x, s.z) - 0.12, s.z, s.ry || 0, (PROPS[kind] || 1) * (s.a?.s || 1)));
+      list.forEach((s, i) => placeAt(inst, i, prep, s.x,
+        island.heightAt(s.x, s.z) + (s.a?.y != null ? s.a.y : -0.12), s.z, s.ry || 0,
+        (PROPS[kind] || 1) * (s.a?.s || 1), s.a?.rx));
       island.group.add(inst);
     }
   }

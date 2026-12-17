@@ -54,10 +54,12 @@ const game = {
 // nạp model GLB (Soldier/Fox/CesiumMan từ three.js examples + Khronos, CC0)
 assets.loadReady([
   'Soldier', 'Fox', 'CesiumMan', 'nam',
-  'home_a', 'home_b', 'tavern', 'market', 'tower_a',
+  'home_a', 'home_b', 'tavern', 'market', 'tower_a', 'well', 'grain',
   'sack', 'barrel', 'crate_A_big', 'crate_A_small', 'pallet', 'resource_lumber', 'resource_stone', 'wheelbarrow', 'tent', 'weaponrack',
+  'ladder', 'flag_blue', 'flag_red', 'bucket_water', 'bucket_empty', 'bucket_arrows', 'crate_b_big', 'crate_b_small', 'crate_long', 'crate_open', 'target',
   'mountain_A_grass_trees', 'mountain_B_grass_trees', 'mountain_C_grass_trees', 'cloud_big', 'cloud_small',
-  'trees_A_medium', 'trees_B_medium', 'tree_single_A', 'tree_single_B', 'rock_single_A', 'rock_single_B', 'rock_single_C', 'waterlily_A', 'waterplant_A'
+  'trees_A_medium', 'trees_B_medium', 'tree_single_A', 'tree_single_B', 'rock_single_A', 'rock_single_B', 'rock_single_C', 'waterlily_A', 'waterplant_A',
+  'trees_A_large', 'trees_B_large', 'tree_cut_a', 'tree_cut_b', 'rock_d', 'rock_e', 'waterlily_b', 'waterplant_b', 'waterplant_c'
 ]).then(r => {
   game.glbs = r;
   if (typeof stage !== 'undefined') stage.setGlbs(r);
@@ -550,6 +552,7 @@ async function startGame(look, name, saved) {
   game.camPitch = 0.35;
   game.camSnap = true;
   game.state = 'playing';
+  window.__dbg = { game, world }; // debug/smoke test: teleport + soi scene
   game.autosaveT = 20;
   game.hud.toast(`Chào mừng, ${game.player.name}!`, 'gold');
   game.hud.centerHint('Nhấp vào màn hình để khóa chuột · WASD di chuyển · E tương tác');
