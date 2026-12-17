@@ -246,13 +246,20 @@ export class Player extends Entity {
     }
 
     // ---- bay ----
-    const canFly = this.state.realm >= 1;
-    if (input.pressed('fly') && canFly && !this.meditating) {
+    // ngự kiếm mở cho mọi cảnh giới (nút Bay / F); đang rơi nhấn Space bật lượn
+    if (input.pressed('fly') && !this.meditating) {
       this.flying = !this.flying;
       this.vel.y = 0;
       this.swordMount.visible = this.flying;
       sfx('blink');
       if (this.flying) this.game.hud.toast('Ngự kiếm phi hành! (Space lên / Q xuống)');
+    }
+    if (input.pressed('jump') && !this.grounded && !this.flying && !this.meditating && this.vel.y < 0.5) {
+      this.flying = true;
+      this.vel.y = 0;
+      this.swordMount.visible = true;
+      sfx('blink');
+      this.game.hud.toast('Phóng phi! (Space lên / Q xuống)');
     }
     if (this.flying && this.mp <= 1) { this.flying = false; this.swordMount.visible = false; }
 

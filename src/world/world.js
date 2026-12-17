@@ -31,11 +31,11 @@ function windMat() {
 export const ISLANDS = [
   {
     key: 'tantu', name: 'Đảo Tân Thủ', icon: '🌿', lvRange: '1-3', req: 0,
-    // đại đảo ~1000 hecta (bán kính 1800 ≈ 10.2 km²)
-    radius: 1800, heightScale: 42, seed: 11, y: 0,
+    // đại đảo ~2100 hecta (bán kính 2600 ≈ 21.2 km²)
+    radius: 2600, heightScale: 42, seed: 11, y: 0,
     palette: { low: 0x5e8c4a, mid: 0x74a35a, high: 0xb0a888, cliff: 0x7a7468 },
     sky: { top: '#7fb4e0', bottom: '#e8f4ee', fog: 0xcfe3d8, fogD: 0.0009, sun: 0xfff2d8, hemiSky: 0xcfe8ff },
-    trees: [['bamboo', 2400], ['pine', 1300], ['willow', 550], ['peach', 750]], rockCount: 700,
+    trees: [['bamboo', 4300], ['pine', 2350], ['willow', 1000], ['peach', 1350]], rockCount: 1260,
     water: { y: -1.2, color: 0x3f7fbf, opacity: 0.65 },
     structures: [
       { t: 'pagoda', x: 0, z: -150, a: { levels: 3, wallColor: 0xc9b490, roofColor: 0x4a5a6a, trimColor: 0xd8b04a, scale: 2.4 } },
@@ -57,11 +57,11 @@ export const ISLANDS = [
       { id: 'lao_tieu', name: 'Lão Tiều Phu', role: 'quest', x: 120, z: 120, look: { hair: 'short', robeColor: 0x6a6a52, weapon: 'none' } }
     ],
     enemies: [
-      { type: 'so_dao', count: 14, x: -220, z: 200, r: 110 },
-      { type: 'hoang_lang', count: 12, x: 240, z: -190, r: 120 }
+      { type: 'so_dao', count: 24, x: -320, z: 300, r: 180 },
+      { type: 'hoang_lang', count: 20, x: 350, z: -280, r: 190 }
     ],
-    gather: [{ item: 'linh_thao', kind: 'herb', color: 0x7fe0a0, count: 40 }, { item: 'thiet_khoang', kind: 'ore', color: 0x98a8b8, count: 24 }],
-    chests: [{ x: -300, z: -275, itemId: 'hoi_nguyen_dan_x3' }]
+    gather: [{ item: 'linh_thao', kind: 'herb', color: 0x7fe0a0, count: 75 }, { item: 'thiet_khoang', kind: 'ore', color: 0x98a8b8, count: 44 }],
+    chests: [{ x: -450, z: -400, itemId: 'hoi_nguyen_dan_x3' }]
   },
   {
     key: 'thanhvan', name: 'Đảo Thanh Vân', icon: '⛰️', lvRange: '4-8', req: 0,
