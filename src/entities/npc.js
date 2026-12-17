@@ -97,6 +97,9 @@ export class NPC extends Entity {
     if (this.role === 'shop') {
       return { text: `${this.name}: 'Khách quan muốn mua gì? Hàng hóa của ta không tệ đâu.'`, options: [{ label: 'Xem hàng hóa', act: 'shop' }, { label: 'Kết thúc', act: 'close' }] };
     }
+    if (this.def.line) {
+      return { text: `${this.name}: '${this.def.line}'`, options: [{ label: 'Kết thúc', act: 'close' }] };
+    }
     if (ready) {
       return { text: `${this.name}: 'Tốt lắm! Nhiệm vụ "${active.name}" hoàn thành. Đây là phần thưởng.'`, options: [{ label: 'Nhận thưởng', act: 'turnin', quest: active.id }, { label: 'Kết thúc', act: 'close' }] };
     }

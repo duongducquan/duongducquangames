@@ -295,6 +295,7 @@ export class World {
       island.group.position.copy(def.center);
       this.islands.set(def.key, island);
       scene.add(island.group);
+      this._makeCity(island, def);
       this._scatterProps(island, def);
       this._placeStructures(island, def);
       this._scatterGather(island, def);
@@ -322,6 +323,7 @@ export class World {
         const h = island.heightAt(x, z);
         if (h < 0.5 || h > def.heightScale * 0.75) continue;
         if (this._nearStructure(def, x, z, 10)) continue;
+        if (def.city && this._nearStreet(def.city, x, z)) continue;
         const s = 0.7 + rng() * 0.8;
         const m = new THREE.Matrix4().compose(
           new THREE.Vector3(x, h - 0.1, z),
@@ -343,6 +345,7 @@ export class World {
       const x = Math.cos(a) * r, z = Math.sin(a) * r;
       const h = island.heightAt(x, z);
       if (h < -1) continue;
+      if (def.city && this._nearStreet(def.city, x, z, 6)) continue;
       const s = 0.5 + rng() * 2.2;
       rinst.setMatrixAt(rp++, new THREE.Matrix4().compose(
         new THREE.Vector3(x, h - s * 0.25, z),
@@ -481,6 +484,123 @@ export class World {
       inst.setMatrixAt(i, m);
     }
     island.group.add(inst);
+  }
+
+  _stoneLine(island, seed, dir, a, from, to, count, ringZ = 0) {
+    const rng = makeRng(seed);
+    const inst = new THREE.InstancedMesh(pathStone(), new THREE.MeshLambertMaterial({ vertexColors: true }), count);
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3(), p = new THREE.Vector3();
+    let k = 0;
+    const push = (px, pz) => {
+      if (k >= count) return;
+      p.set(px, island.heightAt(px, pz) - 0.02, pz);
+      e.set(0, rng() * Math.PI, 0); q.setFromEuler(e);
+      const s = 0.9 + rng() * 0.4; sc.set(s, 1, s);
+      m.compose(p, q, sc);
+      inst.setMatrixAt(k++, m);
+    };
+    if (dir === 'v') for (let t = from; t <= to; t += 2.4) { push(a - 1.1, t); push(a + 1.1, t); }
+    else if (dir === 'h') for (let t = from; t <= to; t += 2.4) { push(t, a - 1.1); push(t, a + 1.1); }
+    else for (let r = from; r <= to; r += 2.6) { // 'ring': vòng đá quanh điểm (a, ringZ)
+      const steps = Math.ceil((2 * Math.PI * r) / 2.6);
+      for (let j = 0; j < steps; j++) {
+        const ang = (j / steps) * Math.PI * 2;
+        push(a + Math.cos(ang) * r, ringZ + Math.sin(ang) * r);
+      }
+    }
+    inst.count = k;
+    island.group.add(inst);
+  }
+
+  _nearStreet(c, x, z, d = 8) {
+    for (const v of c.vx) if (Math.abs(x - v) < d && z > c.z0 - 6 && z < c.z1 + 6) return true;
+    for (const h of c.hz) if (Math.abs(z - h) < d && x > c.x0 - 6 && x < c.x1 + 6) return true;
+    return false;
+  }
+
+  // ---- thành phố Tân Thủ: lưới phố, nhà cửa, dân đi lại ----
+  _makeCity(island, def) {
+    if (def.key !== 'tantu') return;
+    const rng = makeRng(def.seed * 777 + 3);
+    const city = def.city = { vx: [-90, 0, 90], hz: [20, 110, 200], z0: -30, z1: 270, x0: -120, x1: 120 };
+
+    // đại lộ dọc + phố ngang + vòng đá quảng trường chùa
+    this._stoneLine(island, def.seed * 31 + 1, 'v', 0, -108, city.z1, 300);
+    for (const x of [-90, 90]) this._stoneLine(island, def.seed * 31 + x, 'v', x, city.z0, city.z1, 260);
+    for (const z of city.hz) this._stoneLine(island, def.seed * 31 + z, 'h', z, city.x0, city.x1, 220);
+    this._stoneLine(island, 0, 'ring', 0, 46, 56, 700, -150);
+
+    // nhà dọc phố (quảng trường chùa + cổng + nước để trống)
+    const placed = [];
+    const addHouse = (x, z, ry) => {
+      if (Math.hypot(x, z + 150) < 56) return;
+      if (Math.hypot(x, z + 60) < 14) return;
+      if (island.heightAt(x, z) < 0.5) return;
+      for (const q2 of placed) if (Math.hypot(q2.x - x, q2.z - z) < 12) return;
+      for (const np of def.npcs) if (Math.hypot(np.x - x, np.z - z) < 9) return;
+      const w = 3.4 + rng() * 1.8;
+      placed.push({ x, z });
+      def.structures.push({
+        t: 'house', x, z, ry,
+        a: {
+          w, d: w * (0.8 + rng() * 0.4), h: 2 + rng() * 1.2,
+          wall: [0xc9b490, 0xb8a488, 0xd8ccb4, 0xa89878][Math.floor(rng() * 4)],
+          roof: [0x4a4a52, 0x3a5a4a, 0x5a3a32, 0x2a4a5a][Math.floor(rng() * 4)]
+        }
+      });
+    };
+    for (const x of city.vx) {
+      for (let z = -16; z <= 264; z += 26) {
+        if (rng() < 0.15) continue;
+        addHouse(x - 14 - rng() * 3, z + rng() * 6, Math.PI / 2);
+        addHouse(x + 14 + rng() * 3, z + rng() * 6, -Math.PI / 2);
+      }
+    }
+    for (const z of city.hz) {
+      for (let x = -110; x <= 110; x += 26) {
+        if (rng() < 0.3) continue;
+        addHouse(x + rng() * 6, z - 14 - rng() * 3, 0);
+        addHouse(x + rng() * 6, z + 14 + rng() * 3, Math.PI);
+      }
+    }
+
+    // đèn lồng dọc đại lộ, lửa nghi lễ ở giao lộ, tượng chào sân
+    for (let z = -10; z <= 250; z += 40) {
+      def.structures.push({ t: 'lanternPost', x: -11, z, a: {} });
+      def.structures.push({ t: 'lanternPost', x: 11, z, a: {} });
+    }
+    for (const z of city.hz) def.structures.push({ t: 'brazier', x: 0, z, a: {} });
+    def.structures.push({ t: 'statue', x: -9, z: -24, a: { scale: 1.6 } });
+    def.structures.push({ t: 'statue', x: 9, z: -24, a: { scale: 1.6 } });
+
+    // dân thành phố đi lại trên phố
+    const FOLK = ['Trương Tiểu Nhị', 'Lý A Hoa', 'Vương Bát', 'Trần Cửu Muội', 'Chu Đại Phú', 'Ngô Tam Sáu', 'Trịnh Tứ Nương', 'Phùng Đông Gia', 'Hàn Hương', 'Liễu Như Yên', 'Tô Tiểu Muội', 'Đậu Đại Đầu', 'Quách Khắc', 'Mai Hương', 'La Thất Dạ', 'Đường Tam Hà', 'Thôi Nhạc', 'Vệ Thanh Loan', 'Hầu Tuấn', 'Cố Manh'];
+    const CHATTER = [
+      'Nghe nói trưởng lão Thanh Vân Tông tuyển đệ tử, ngươi có muốn thử không?',
+      'Đông đầu chợ vừa về hàng mới, đồ tu luyện đầy đủ!',
+      'Đêm qua ngoài rìa phố lại có yêu thú gầm, đừng đi xa kẻo nguy.',
+      'Bài thuốc của lão y cuối phố hay lắm, đau thương gì cũng chữa.',
+      'Cổng sang đảo Thanh Vân mở rồi, cảnh giới đủ thì cứ mà đi.',
+      'Hôm nay chùa tổ mở cửa, vào thắp một nén hương đi nhé.',
+      'Hồ đông cá to lắm, hôm qua ta bắt được một con ngang cánh tay!',
+      'Linh thảo ngoài đồng mọc nhiều, nhặt về bán cũng đủ ăn.',
+      'Nghe đồn dưới hồ có rắn thần... thật giả ta cũng chẳng biết.',
+      'Tối nay đèn lồng thắp lên đẹp lắm, nên dạo một vòng phố.'
+    ];
+    FOLK.forEach((name, i) => {
+      const onV = i % 5 < 3;
+      const line = onV ? city.vx[i % city.vx.length] : city.hz[i % city.hz.length];
+      const along = onV ? -20 + rng() * 280 : -110 + rng() * 220;
+      const off = (rng() < 0.5 ? -1 : 1) * (3 + rng() * 4);
+      def.npcs.push({
+        id: 'dan_' + i, name, role: 'villager',
+        x: onV ? line + off : along, z: onV ? along : line + off,
+        line: CHATTER[i % CHATTER.length],
+        look: { hair: rng() < 0.5 ? 'bun' : 'short', robeColor: [0x8a7a5a, 0x6a7a6a, 0x7a6a7a, 0x5a6a7a, 0x9a8a6a][i % 5], weapon: 'none' }
+      });
+    });
+    def.npcs.push({ id: 'dan_hoa', name: 'Hoa Nông Lão', role: 'shop', x: -26, z: -34, look: { hair: 'short', robeColor: 0x6a8a4a, weapon: 'none' } });
+    def.npcs.push({ id: 'dan_tap', name: 'Tạp Hư Tưởng', role: 'shop', x: 26, z: -34, look: { hair: 'bun', robeColor: 0x8a6a4a, weapon: 'fan' } });
   }
 
   // đom đóm — chỉ sáng về đêm
