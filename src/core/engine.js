@@ -1,4 +1,12 @@
 import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+const DAY_LEN = 300; // giây một chu kỳ ngày đêm
+const NIGHT = { top: '#0a1028', bottom: '#1c2a4a', fog: 0x141c30 };
+const DAWN = { tint: 0xe8906a };
 
 class Engine {
   constructor() {
@@ -10,6 +18,12 @@ class Engine {
     this.ticks = [];
     this.running = false;
     this.quality = 'high';
+    this.dayTime = 0.14; // 0 = bình minh, 0.25 = trưa, 0.5 = hoàng hôn, 0.75 = nửa đêm
+    this.islandSky = { top: '#7fb4e0', bottom: '#e8f4ee', fog: 0xcfe3d8 };
+    this.stars = null;
+    this._skyT = 0;
+    this.composer = null;
+    this.bloomPass = null;
   }
 
   init(container) {
@@ -40,6 +54,30 @@ class Engine {
     this.scene.add(this.sun);
     this.scene.add(this.sun.target);
 
+    // sao ban đêm — bám theo camera
+    const starGeo = new THREE.BufferGeometry();
+    const n = 500;
+    const pos = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, e = Math.random() * Math.PI * 0.5;
+      pos[i * 3] = Math.cos(a) * Math.cos(e) * 700;
+      pos[i * 3 + 1] = Math.sin(e) * 700 + 30;
+      pos[i * 3 + 2] = Math.sin(a) * Math.cos(e) * 700;
+    }
+    starGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    this.stars = new THREE.Points(starGeo, new THREE.PointsMaterial({
+      color: 0xcfe0ff, size: 1.6, sizeAttenuation: false, transparent: true, opacity: 0, depthWrite: false
+    }));
+    this.scene.add(this.stars);
+
+    // hậu kỳ: bloom (bật ở quality cao)
+    this.composer = new EffectComposer(this.renderer);
+    this.composer.addPass(new RenderPass(this.scene, this.camera));
+    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.45, 0.55, 0.85);
+    this.composer.addPass(this.bloomPass);
+    this.composer.addPass(new OutputPass());
+
+    this.setSky(this.islandSky.top, this.islandSky.bottom, this.islandSky.fog);
     addEventListener('resize', () => this.resize());
     return this;
   }
@@ -49,10 +87,20 @@ class Engine {
     this.camera.aspect = innerWidth / innerHeight;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(innerWidth, innerHeight);
+    this.composer.setSize(innerWidth, innerHeight);
   }
 
   // Bầu trời gradient vẽ bằng canvas — không cần texture ngoài.
   setSky(top, bottom, fogColor, fogDensity) {
+    this.islandSky = { top, bottom, fog: fogColor ?? this.islandSky.fog };
+    this._drawSky(top, bottom);
+    if (fogColor !== undefined) {
+      this.scene.fog.color.set(fogColor);
+      if (fogDensity !== undefined) this.scene.fog.density = fogDensity;
+    }
+  }
+
+  _drawSky(top, bottom) {
     const cv = document.createElement('canvas');
     cv.width = 2; cv.height = 256;
     const ctx = cv.getContext('2d');
@@ -64,14 +112,9 @@ class Engine {
     const tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.SRGBColorSpace;
     this.scene.background = tex;
-    if (fogColor !== undefined) {
-      this.scene.fog.color.set(fogColor);
-      if (fogDensity !== undefined) this.scene.fog.density = fogDensity;
-    }
   }
 
   setShadowFocus(pos) {
-    this.sun.position.set(pos.x + 120, pos.y + 200, pos.z + 80);
     this.sun.target.position.copy(pos);
   }
 
@@ -80,10 +123,44 @@ class Engine {
     this.renderer.setPixelRatio(q === 'high' ? Math.min(devicePixelRatio, 1.5) : 1);
     this.renderer.shadowMap.enabled = q === 'high';
     this.sun.castShadow = q === 'high';
+    this.bloomPass.enabled = q === 'high';
     this.scene.traverse(o => { if (o.material) o.material.needsUpdate = true; });
   }
 
   onTick(cb) { this.ticks.push(cb); }
+
+  // Chu kỳ ngày đêm: mặt trời quay quanh điểm focus, trời chuyển màu theo độ cao mặt trời.
+  updateDayNight(dt) {
+    this.dayTime = (this.dayTime + dt / DAY_LEN) % 1;
+    const a = this.dayTime * Math.PI * 2;
+    const elev = Math.sin(a); // 0 bình minh, 1 trưa, -1 nửa đêm
+    const t = this.sun.target.position;
+    this.sun.position.set(t.x + Math.cos(a) * 140, t.y + Math.max(30, elev * 200), t.z + 60);
+
+    const day = Math.max(0, Math.min(1, elev * 2.2));
+    const glow = Math.max(0, 1 - Math.abs(elev) * 4); // viền cam lúc bình minh/hoàng hôn
+    this.sun.intensity = 0.12 + day * 1.5;
+    this.sun.color.setRGB(1, 0.85 + day * 0.1, 0.72 + day * 0.22);
+    this.hemi.intensity = 0.22 + day * 0.55;
+
+    // màu trời: đêm -> (bình minh) -> màu của đảo hiện tại
+    const topN = new THREE.Color(NIGHT.top), botN = new THREE.Color(NIGHT.bottom), fogN = new THREE.Color(NIGHT.fog);
+    const topD = new THREE.Color(this.islandSky.top), botD = new THREE.Color(this.islandSky.bottom), fogD = new THREE.Color(this.islandSky.fog);
+    const dawnT = new THREE.Color(DAWN.tint);
+    const top = topN.clone().lerp(topD, day);
+    const bot = botN.clone().lerp(botD, day);
+    const fog = fogN.clone().lerp(fogD, day);
+    if (glow > 0) { bot.lerp(dawnT, glow * 0.45); fog.lerp(dawnT, glow * 0.25); }
+
+    this._skyT -= dt;
+    if (this._skyT <= 0) {
+      this._skyT = 1;
+      this._drawSky('#' + top.getHexString(), '#' + bot.getHexString());
+      this.scene.fog.color.copy(fog);
+    }
+    this.stars.material.opacity = Math.max(0, -elev * 1.6);
+    if (this.stars.material.opacity > 0) this.stars.position.copy(this.camera.position);
+  }
 
   start() {
     if (this.running) return;
@@ -91,8 +168,10 @@ class Engine {
     const clock = new THREE.Clock();
     const loop = () => {
       const dt = Math.min(clock.getDelta(), 0.05);
+      this.updateDayNight(dt);
       for (const cb of this.ticks) cb(dt);
-      this.renderer.render(this.scene, this.camera);
+      if (this.bloomPass.enabled) this.composer.render();
+      else this.renderer.render(this.scene, this.camera);
     };
     this.renderer.setAnimationLoop(loop);
   }

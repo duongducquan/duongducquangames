@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Entity } from './entity.js';
 import { buildHumanoid } from '../gfx/humanoid.js';
+import { GltfView } from '../gfx/modelview.js';
 import { vfx } from '../gfx/vfx.js';
 import { input } from '../core/input.js';
 import { sfx } from '../core/audio.js';
@@ -16,7 +17,9 @@ export class Player extends Entity {
     super();
     this.game = game;
     this.look = look;
-    this.view = buildHumanoid({ ...look, scale: 1 });
+    const soldierGltf = game.glbs?.Soldier;
+    if (soldierGltf) this.view = new GltfView(soldierGltf, { height: 1.75 });
+    else this.view = buildHumanoid({ ...look, scale: 1 });
     game.scene.add(this.view.group);
 
     this.state = saved?.state || { realm: 0, lv: 0, xp: 0 };

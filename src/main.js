@@ -15,6 +15,11 @@ import { HUD } from './ui/hud.js';
 import { PreviewStage } from './ui/preview.js';
 import { MenuScreen } from './ui/menu.js';
 import { CreationScreen } from './ui/creation.js';
+import { LoginFlow } from './ui/login.js';
+import { assets } from './core/assets.js';
+import { Pet } from './entities/pet.js';
+import { newStats, journal, bumpDaily, claimDaily, claimCheckin, checkAchievements, loadEnemyLib, localDate, DAILY_TASKS, CHECKIN_REWARDS, ACHIEVEMENTS } from './systems/progress.js';
+import { accountInfo } from './systems/account.js';
 
 const REALM_NAMES = ['Luyện Khí', 'Trúc Cơ', 'Kim Đan', 'Nguyên Anh', 'Hóa Thần', 'Luyện Hư', 'Hợp Thể', 'Đại Thừa', 'Độ Kiếp', 'Tiên Nhân'];
 
@@ -26,10 +31,19 @@ engine.setShadowFocus(new THREE.Vector3(0, 0, 0));
 const world = new World();
 world.build(engine.scene);
 
+// nạp model GLB (Soldier/Fox/CesiumMan từ three.js examples + Khronos, CC0)
+game.glbs = {};
+assets.loadReady(['Soldier', 'Fox', 'CesiumMan']).then(r => { game.glbs = r; });
+loadEnemyLib();
+
 const game = {
   engine, scene: engine.scene, world, vfx, ITEMS, QUESTS,
   player: null, npcs: [], enemies: [],
   quests: newQuestState(),
+  stats: newStats(),
+  daily: { date: localDate(), counts: {}, claimed: {} },
+  checkin: { streak: 0, lastDate: null },
+  pet: null,
   cameraYaw: Math.PI, camPitch: 0.35, camDist: 7.5, camSnap: false,
   volume: 0.5, state: 'menu', autosaveT: 20, trackerT: 0, shadowT: 0,
   hud: null, createdIslands: new Set()
@@ -73,10 +87,16 @@ game.tryInteract = () => {
     bump(game.quests, 'collect', it.itemId, 1, msg => game.hud.toast(msg, 'gold'));
     game.hud.refreshTracker();
   }
+  if (ITEMS[it.itemId]?.type === 'herb' || ITEMS[it.itemId]?.type === 'ore') {
+    game.stats.gathered++;
+    bumpDaily(game, 'gather');
+    checkAchievements(game);
+  }
 };
 
 game.damageEnemy = (e, dmg, color = 0xffffff) => {
   if (e.dead || e.respawn > 0) return;
+  if (!game.stats.seen[e.typeKey]) game.stats.seen[e.typeKey] = true;
   const real = e.takeDamage(dmg, game);
   game.hud.float(e.pos, '-' + real, dmg > game.player.atk * 2.2 ? 'crit' : '');
   vfx.burst(e.pos.clone().setY(e.pos.y + 1.2), { color, count: 8, speed: 3, size: 0.28, life: 0.35 });
@@ -84,9 +104,17 @@ game.damageEnemy = (e, dmg, color = 0xffffff) => {
 };
 
 game.onEnemyKilled = (e) => {
+  game.stats.kills[e.typeKey] = (game.stats.kills[e.typeKey] || 0) + 1;
+  game.stats.totalKills++;
+  if (e.boss) {
+    game.stats.bossesKilled++;
+    journal(game, `Hạ boss ${e.name} tại ${world.islands.get(world.currentKey)?.def.name || '?'}`);
+  }
+  bumpDaily(game, 'kill');
   bump(game.quests, 'kill', e.typeKey, 1, msg => game.hud.toast(msg, 'gold'));
   bump(game.quests, 'boss', e.typeKey, 1, msg => game.hud.toast(msg, 'gold'));
   game.hud.refreshTracker();
+  checkAchievements(game);
   if (e.typeKey === 'thien_tuong') {
     game.hud.victoryScreen(() => document.querySelector('#victory-screen')?.remove());
   }
@@ -139,6 +167,14 @@ game.itemAction = (act, id) => {
   const p = game.player, it = ITEMS[id];
   if (!it || !(p.inventory[id] > 0)) return;
   if (act === 'use') {
+    if (it.use?.summonPet) {
+      if (game.pet?.ok) { game.hud.toast('Linh hồ đã theo bạn rồi.'); return; }
+      p.inventory[id]--;
+      game.pet = new Pet(game);
+      journal(game, 'Triệu hồi linh hồ (cáo)');
+      game.hud.updateBars(p);
+      return;
+    }
     if (!it.use) { game.hud.toast('Vật phẩm này không dùng trực tiếp được.'); return; }
     p.usePill(id);
     p.inventory[id]--;
@@ -154,6 +190,7 @@ game.itemAction = (act, id) => {
     if (p.equipment.weapon === id || p.equipment.armor === id) { game.hud.toast('Đang mặc trên người, không bán được!'); return; }
     const price = Math.floor((it.price || 0) * 0.4);
     p.gold += price;
+    game.stats.goldEarned += price;
     p.inventory[id]--;
     sfx('coin');
     game.hud.toast(`Bán ${it.name} +${price} linh thạch`);
@@ -179,17 +216,27 @@ game.dialogueAction = (npc, opt) => {
     game.quests.done.push(opt.quest);
     game.player.gainXp(q.rewardXp);
     game.player.gold += q.rewardGold;
+    game.stats.questsDone++;
+    game.stats.goldEarned += q.rewardGold;
+    bumpDaily(game, 'quest');
+    journal(game, `Hoàn thành nhiệm vụ "${q.name}"`);
     for (const [id, n] of Object.entries(q.rewardItems || {})) game.addItem(id, n);
     sfx('coin');
     game.hud.toast(`Hoàn thành "${q.name}": +${q.rewardXp} linh nghiệm, +${q.rewardGold} linh thạch`, 'gold');
     game.hud.closeDialogue();
     game.hud.refreshTracker();
+    checkAchievements(game);
     const nextQ = game.availableQuestsFor(npc.def.id);
     if (nextQ) game.hud.openDialogue(npc, npc.dialogue(game));
   }
 };
 
-game.saveNow = () => { if (game.player) saveGame(game.player.serialize()); };
+game.saveNow = () => {
+  if (game.player) saveGame({
+    ...game.player.serialize(),
+    stats: game.stats, daily: game.daily, checkin: game.checkin
+  });
+};
 
 game.onPlayerDeath = () => {
   game.hud.deathScreen(true, () => {
@@ -228,6 +275,7 @@ game.backToMenu = () => {
   }
   vfx.clear();
   world.currentKey = null;
+  if (game.pet) { game.pet.remove(); game.pet = null; }
   game.state = 'menu';
   stage.active = true;
   stage.setMode('menu');
@@ -263,6 +311,11 @@ function switchTo(key) {
   world.applyEnv(key);
   spawnIsland(key);
   if (game.player) game.player.islandKey = key;
+  if (!game.stats.islands.includes(key)) {
+    game.stats.islands.push(key);
+    journal(game, `Khám phá đảo mới: ${world.islands.get(key)?.def.name || key}`);
+    checkAchievements(game);
+  }
 }
 
 world.onPortal = (portal) => {
@@ -361,13 +414,19 @@ engine.onTick(dt => {
   const p = game.player;
   world.update(dt, p.pos);
   p.update(dt);
+  if (game.pet) game.pet.update(dt);
   for (const n of game.npcs) if (n.islandKey === world.currentKey) n.update(dt, p.pos);
   for (const e of game.enemies) if (e.islandKey === world.currentKey) e.update(dt, p);
   vfx.update(dt);
   updateCamera(dt);
   updateHud(dt);
   game.autosaveT -= dt;
-  if (game.autosaveT <= 0) { game.autosaveT = 20; game.saveNow(); }
+  if (game.autosaveT <= 0) {
+    game.autosaveT = 20;
+    if (p.state.realm > game.stats.realmMax) game.stats.realmMax = p.state.realm;
+    game.saveNow();
+    checkAchievements(game);
+  }
   input.endFrame();
 });
 
@@ -396,9 +455,14 @@ addEventListener('mousedown', e => {
 // ---------- các màn hình ----------
 function startGame(look, name, saved) {
   menu.hide();
+  loginFlow.hide();
   creation.hide();
   stage.active = false;
   game.quests = saved?.quests || newQuestState();
+  game.stats = saved?.stats || newStats();
+  game.daily = saved?.daily || { date: localDate(), counts: {}, claimed: {} };
+  game.checkin = saved?.checkin || { streak: 0, lastDate: null };
+  if (game.daily.date !== localDate()) { game.daily = { date: localDate(), counts: {}, claimed: {} }; }
   game.player = new Player(game, saved?.look || look, saved);
   game.player.name = saved?.name || name;
   if (!saved) {
@@ -426,11 +490,14 @@ const stage = new PreviewStage();
 const creation = new CreationScreen(stage, (look, name) => {
   startGame(look, name, null);
 });
+const loginFlow = new LoginFlow(() => {
+  // đăng nhập xong → tạo nhân vật
+  game.state = 'creation';
+  creation.show();
+});
 const menu = new MenuScreen(
   () => {
-    game.state = 'creation';
-    menu.hide();
-    creation.show();
+    loginFlow.show();
   },
   () => {
     const s = loadGame();

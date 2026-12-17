@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Entity } from './entity.js';
 import { buildHumanoid } from '../gfx/humanoid.js';
+import { GltfView } from '../gfx/modelview.js';
 import { vfx } from '../gfx/vfx.js';
 import { sfx } from '../core/audio.js';
 
@@ -66,7 +67,10 @@ export class Enemy extends Entity {
     this.wanderDir = new THREE.Vector3();
     this.state = 'idle';
     this.respawn = 0;
-    this.view = buildHumanoid(Object.assign({ scale: t.scale }, t.look, { monster: t.look?.monster || t.monster }));
+    const quad = t.look?.monster || t.monster; // yêu thú 4 chân dùng model Fox
+    const gltf = quad ? game.glbs?.Fox : game.glbs?.Soldier;
+    if (gltf) this.view = new GltfView(gltf, { height: (quad ? 1.1 : 1.72) * t.scale });
+    else this.view = buildHumanoid(Object.assign({ scale: t.scale }, t.look, { monster: quad }));
     game.scene.add(this.view.group);
     const bar = hpBar();
     this.hpBar = bar;
@@ -206,6 +210,7 @@ export class Enemy extends Entity {
     this.view.play('die', 0.1);
     this.game.hud.bossBar(null);
     vfx.burst(this.pos.clone().setY(this.pos.y + 1), { color: 0xff6666, count: 26, speed: 5, size: 0.4, life: 0.7 });
+    setTimeout(() => { if (this.dead) this.view.group.visible = false; }, 1600);
     // thưởng
     game.player.gainXp(this.xpReward);
     game.player.gold += this.goldReward;

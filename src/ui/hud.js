@@ -5,7 +5,10 @@ import { QUESTS, questProgress } from '../systems/quests.js';
 import { REALMS, xpNeed, realmLabel, canBreakthrough, breakthroughPill } from '../systems/cultivation.js';
 import { ISLANDS, ISLAND_INDEX } from '../world/world.js';
 import { input } from '../core/input.js';
-import { setVolume } from '../core/audio.js';
+import { setVolume, sfx } from '../core/audio.js';
+import { DAILY_TASKS, CHECKIN_REWARDS, ACHIEVEMENTS, libraryRows, checkinInfo, claimDaily, claimCheckin } from '../systems/progress.js';
+import { RECIPES, canCraft, craft } from '../systems/crafting.js';
+import { accountInfo } from '../systems/account.js';
 
 const $ = sel => document.querySelector(sel);
 const isTouch = () => matchMedia('(pointer: coarse)').matches;
@@ -16,6 +19,7 @@ export class HUD {
     this.openPanelName = null;
     this.shopNpc = null;
     this.selectedItem = null;
+    this.centerTab = 'daily';
     this.mmTimer = 0;
   }
 
@@ -38,6 +42,7 @@ export class HUD {
         <button class="hbtn" data-panel="cult" title="Tu luyện (T)">☯️</button>
         <button class="hbtn" data-panel="quest" title="Nhiệm vụ (J)">📜</button>
         <button class="hbtn" data-panel="map" title="Bản đồ (M)">🗺️</button>
+        <button class="hbtn" data-panel="center" title="Trung tâm tu sĩ">🏯</button>
       </div>
       <div id="skillbar"></div>
       <div id="xp-label"></div>
@@ -462,8 +467,22 @@ export class HUD {
             </div>`;
       }).join('')}
         </div>`;
+    } else if (name === 'center') {
+      P.innerHTML = `<h3>TRUNG TÂM TU SĨ</h3>${closeBtn}
+        <div class="ctabs">
+          ${['daily', 'checkin', 'achv', 'lib', 'journal', 'craft'].map(t =>
+      `<span class="ctab ${this.centerTab === t ? 'sel' : ''}" data-tab="${t}">${{ daily: 'Hằng ngày', checkin: 'Điểm danh', achv: 'Thành tựu', lib: 'Thư viện', journal: 'Nhật ký', craft: 'Chế tạo' }[t]}</span>`).join('')}
+        </div>
+        <div id="center-body"></div>`;
+      P.querySelectorAll('.ctab').forEach(el => el.addEventListener('click', () => {
+        this.centerTab = el.dataset.tab;
+        this.refreshPanels();
+      }));
+      this._centerBody(g, p, P.querySelector('#center-body'));
     } else if (name === 'settings') {
+      const acc = accountInfo();
       P.innerHTML = `<h3>CÀI ĐẶT</h3>${closeBtn}
+        ${acc ? `<div style="text-align:center;color:#9b8d6f;font-size:13px;margin-bottom:10px">Tài khoản: <b style="color:#c9bb9c">${acc.user}</b> · tạo ngày ${new Date(acc.created).toLocaleDateString('vi-VN')} · bản chơi đơn offline</div>` : ''}
         <div class="set-row"><span>Âm lượng</span><input type="range" id="set-vol" min="0" max="100" value="${g.volume * 100}"></div>
         <div class="set-row"><span>Chất lượng đồ họa</span>
           <button class="btn small" id="set-q">${g.engine.quality === 'high' ? 'Cao' : 'Thấp'}</button></div>
@@ -496,6 +515,91 @@ export class HUD {
         if (this.openPanelName) this.refreshPanels();
       });
     });
+  }
+
+  _centerBody(g, p, body) {
+    const acc = accountInfo();
+    const head = `<div style="text-align:center;color:#9b8d6f;font-size:12px;margin-bottom:10px">Bản offline · giờ thiết bị · ${acc ? 'Tài khoản: ' + acc.user : 'Khách (không đăng nhập)'}</div>`;
+    const t = this.centerTab;
+    if (t === 'daily') {
+      const d = g.daily;
+      body.innerHTML = head + DAILY_TASKS.map(task => {
+        const c = Math.min(d.counts[task.id] || 0, task.goal);
+        const done = c >= task.goal;
+        const claimed = d.claimed[task.id];
+        return `<div class="shop-row">
+          <span class="info"><b>${task.text}</b><div class="d">Thưởng ${task.gold} linh thạch, ${task.xp} linh nghiệm</div></span>
+          <span style="color:${done ? '#5ad06a' : '#c9bb9c'};white-space:nowrap">${c}/${task.goal}</span>
+          ${claimed ? '<span style="color:#9b8d6f">Đã nhận</span>' :
+          done ? `<button class="btn small primary" data-claim-daily="${task.id}">Nhận</button>` : '<span style="color:#6b5f47">…</span>'}
+        </div>`;
+      }).join('');
+      body.querySelectorAll('[data-claim-daily]').forEach(b => b.addEventListener('click', () => {
+        if (claimDaily(g, b.dataset.claimDaily)) { sfx('coin'); this.toast('Đã nhận thưởng hằng ngày', 'gold'); this.refreshPanels(); }
+      }));
+    } else if (t === 'checkin') {
+      const info = checkinInfo(g);
+      body.innerHTML = head + `<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-bottom:12px">
+        ${CHECKIN_REWARDS.map((r, i) => {
+        const got = g.checkin.streak > i || (info.claimedToday && g.checkin.streak === i + 1);
+        return `<div style="border:1px solid ${g.checkin.streak === i + 1 && info.claimedToday ? 'var(--gold)' : '#3a3428'};border-radius:8px;padding:8px 4px;text-align:center;font-size:12px;opacity:${got ? 1 : g.checkin.streak === i ? 1 : 0.55}">
+            <div style="color:#9b8d6f">Ngày ${i + 1}</div>
+            <div>${got ? '✓' : r.gold + '💰'}</div>
+            <div style="font-size:11px">${r.item ? itemIcon(r.item) : ''}</div>
+          </div>`;
+      }).join('')}
+      </div>
+      <div style="text-align:center">
+        ${info.claimedToday ? '<span style="color:#9b8d6f">Hôm nay đã điểm danh — quay lại ngày mai.</span>' :
+        `<button class="btn primary" id="ci-btn">ĐIỂM DANH NGÀY ${g.checkin.streak % 7 + 1}</button>`}
+        <div style="font-size:12px;color:#6b5f47;margin-top:8px">Chuỗi hiện tại: ${g.checkin.streak} ngày. Đứt ngày thì về ngày 1. Nhận lại sau khi tải trang bị chặn (theo ngày thiết bị).</div>
+      </div>`;
+      body.querySelector('#ci-btn')?.addEventListener('click', () => {
+        const r = claimCheckin(g);
+        if (r) { sfx('coin'); this.toast(`Điểm danh ngày ${r.day}: +${r.gold} linh thạch`, 'gold'); this.refreshPanels(); }
+      });
+    } else if (t === 'achv') {
+      const s = g.stats;
+      body.innerHTML = head + ACHIEVEMENTS.map(a => {
+        const ok = s.achv.includes(a.id);
+        return `<div class="shop-row" style="opacity:${ok ? 1 : 0.65}">
+          <span class="ic">${a.icon}</span>
+          <span class="info"><b>${a.name}</b><div class="d">${a.desc}${a.reward.gold ? ' · thưởng ' + a.reward.gold + ' linh thạch' : ''}${a.reward.item ? ' · ' + itemName(a.reward.item) : ''}</div></span>
+          <span style="color:${ok ? '#5ad06a' : '#6b5f47'}">${ok ? '✓ Đã đạt' : 'Chưa'}</span>
+        </div>`;
+      }).join('');
+    } else if (t === 'lib') {
+      const rows = libraryRows(g);
+      body.innerHTML = head + (rows.length ? rows.map(r => `
+        <div class="shop-row" style="opacity:${r.seen ? 1 : 0.45}">
+          <span class="ic">${r.boss ? '👑' : '🐗'}</span>
+          <span class="info"><b>${r.seen ? r.name : '???'}</b><div class="d">Lv ${r.lv}${r.boss ? ' · Thủ lĩnh' : ''}</div></span>
+          <span style="color:#c9bb9c">${r.seen ? 'Diệt ' + r.killed : 'Chưa gặp'}</span>
+        </div>`).join('') : '<div style="text-align:center;color:#9b8d6f">Đang nạp dữ liệu yêu thú…</div>');
+    } else if (t === 'journal') {
+      const j = g.stats.journal;
+      body.innerHTML = head + (j.length ? j.map(e =>
+        `<div style="border-bottom:1px solid #2a2620;padding:6px 0;font-size:13px">
+          <span style="color:#6b5f47;font-size:11px">${new Date(e.t).toLocaleString('vi-VN')}</span><br>${e.text}
+        </div>`).join('') : '<div style="text-align:center;color:#9b8d6f">Chưa có gì trong nhật ký.</div>');
+    } else if (t === 'craft') {
+      const cats = [...new Set(RECIPES.map(r => r.cat))];
+      body.innerHTML = head + cats.map(cat => `
+        <div style="color:var(--gold);margin:10px 0 6px;letter-spacing:2px">${cat.toUpperCase()}</div>
+        ${RECIPES.filter(r => r.cat === cat).map(r => {
+        const cost = Object.entries(r.cost).map(([id, n]) =>
+          `${itemName(id)} ×${n} (có ${p.inventory[id] || 0})`).join(', ');
+        const ok = canCraft(g, r);
+        return `<div class="shop-row">
+            <span class="ic">${itemIcon(r.out)}</span>
+            <span class="info"><b>${itemName(r.out)} ×${r.n}</b><div class="d">Cần: ${cost} · ${r.gold} linh thạch</div></span>
+            <button class="btn small ${ok ? 'primary' : ''}" data-craft="${r.id}" ${ok ? '' : 'disabled style="opacity:.4"'}>Luyện</button>
+          </div>`;
+      }).join('')}`).join('');
+      body.querySelectorAll('[data-craft]').forEach(b => b.addEventListener('click', () => {
+        if (craft(g, b.dataset.craft)) { sfx('coin'); this.refreshPanels(); }
+      }));
+    }
   }
 
   _itemDetailHtml(p) {

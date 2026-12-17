@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Entity } from './entity.js';
 import { buildHumanoid } from '../gfx/humanoid.js';
+import { GltfView } from '../gfx/modelview.js';
 import { hitArc } from '../combat/combat.js';
 import { vfx } from '../gfx/vfx.js';
 import { sfx } from '../core/audio.js';
@@ -31,7 +32,12 @@ export class NPC extends Entity {
     this.islandKey = def.islandKey;
     this.home = new THREE.Vector3(def.x + center.x, 0, def.z + center.z);
     this.pos.copy(this.home);
-    this.view = buildHumanoid(Object.assign({ scale: 1 }, def.look || {}));
+    const cm = game.glbs?.CesiumMan;
+    if (cm) {
+      this.view = new GltfView(cm, { height: 1.72, animMap: { '': 'walk' } });
+    } else {
+      this.view = buildHumanoid(Object.assign({ scale: 1 }, def.look || {}));
+    }
     game.scene.add(this.view.group);
     this.plate = nameplate(def.name, def.role === 'quest' ? '#ffe9a0' : def.role === 'shop' ? '#a0e8ff' : '#e8dcc0');
     this.plate.position.y = 2.3;
@@ -69,6 +75,7 @@ export class NPC extends Entity {
     this.view.group.position.copy(this.pos);
     this.view.group.rotation.y = this.yaw;
     this.view.play(this.wanderDir.lengthSq() > 0.01 ? 'walk' : 'idle', 0.3);
+    if (this.view.isGltf) this.view.mixer.timeScale = this.wanderDir.lengthSq() > 0.01 ? 1 : 0;
     this.view.update(dt);
   }
 

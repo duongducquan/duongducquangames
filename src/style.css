@@ -163,6 +163,10 @@ canvas { display: block; }
 .quest-item .qr { font-size: 12px; color: #9b8d6f; margin-top: 4px; }
 .qtab { display: inline-block; padding: 5px 16px; cursor: pointer; font-size: 13px; color: #9b8d6f; border-bottom: 2px solid transparent; }
 .qtab.sel { color: var(--gold); border-color: var(--gold); }
+.ctabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid #2c2519; margin-bottom: 10px; }
+.ctab { padding: 6px 12px; cursor: pointer; font-size: 13px; color: #9b8d6f; border-bottom: 2px solid transparent; }
+.ctab:hover { color: #e8dcc0; }
+.ctab.sel { color: var(--gold); border-color: var(--gold); }
 
 #worldmap { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
 .isle-card { width: 150px; padding: 12px; border: 1px solid #3a3122; border-radius: 3px; background: rgba(20,16,11,.5); text-align: center; cursor: pointer; }

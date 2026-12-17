@@ -36,6 +36,7 @@ export const ITEMS = {
   do_kiep_dan: { name: 'Độ Kiếp Đan', type: 'pill', price: 4000, desc: 'Đan dẫn cho đột phá Độ Kiếp.', icon: '🟡' },
   kiem_phap_tru: { name: 'Kiếm Pháp Trúc', type: 'bundle', gives: { kiem_phap_tru_1: 1 }, desc: 'Trúc ghi chép kiếm pháp cổ.', icon: '📜' },
   kiem_phap_tru_1: { name: 'Kiếm Pháp Trúc', type: 'relic', price: 500, desc: 'Vật phẩm nhiệm vụ Kiếm Tiên.', icon: '📜' },
+  linh_thu_cao: { name: 'Linh Thú Cảo', type: 'special', price: 150, use: { summonPet: 'fox' }, desc: 'Cảo triệu hồi linh hồ (cáo) theo mình.', icon: '🦊' },
   long_chau: { name: 'Long Châu', type: 'relic', price: 1200, desc: 'Long châu của Long Cung.', icon: '🔮' },
   tien_don: { name: 'Tiên Đơn Thánh', type: 'relic', price: 2000, desc: 'Đơn thánh của Thiên Cung.', icon: '🔮' },
 

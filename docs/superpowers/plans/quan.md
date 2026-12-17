@@ -1525,4 +1525,388 @@ YÊU CẦU CUỐI CÙNG:
 Không chỉ viết kế hoạch hoặc tạo giao diện minh họa. Hãy trực tiếp làm việc trên source code hiện tại, triển khai từng giai đoạn, chạy thử, sửa lỗi và giữ lại toàn bộ chức năng đang hoạt động.
 
 Nếu thiếu model hoặc tài nguyên, hãy tìm nguồn hợp pháp thay thế. Không giả vờ đã tải hoặc tích hợp tài nguyên khi chưa thực sự làm được.
+PHẦN BỔ SUNG – THẾ GIỚI TU TIÊN
+PHẦN 21. HỆ THỐNG KINH TẾ VÀ GIAO DỊCH
+- Tiền tệ trong game.
+- Linh thạch thường, trung cấp, cao cấp.
+- Tiền vàng và điểm cống hiến.
+- Cửa hàng NPC.
+- Cửa hàng tông môn.
+- Chợ giao dịch.
+- Mua bán vật phẩm.
+- Lịch sử giao dịch.
+- Định giá vật phẩm.
+- Kho cá nhân.
+- Kho tông môn.
+- Hệ thống thuế giao dịch.
+- Kiểm soát vật phẩm và tiền tệ được tạo ra.
+Không cho phép nhân bản vật phẩm hoặc giao dịch vượt quá số lượng sở hữu.
+PHẦN 22. HỆ THỐNG PVP VÀ ĐẤU TRƯỜNG
+
+
+
+
+18
+
+
+
+
+
+
+
+
+
+- Đấu tay đôi 1vs1.
+- Đấu trường nhiều người.
+- Thi đấu xếp hạng.
+- Bang hội đối kháng.
+- Chiến trường liên server.
+- Bảng xếp hạng.
+- Hệ thống mùa giải.
+- Phần thưởng theo thứ hạng.
+- Khu vực an toàn và khu vực PvP.
+- Ghép trận theo cấp độ và sức mạnh.
+Yêu cầu cân bằng nhân vật, giới hạn kỹ năng và chống gian lận.
+PHẦN 23. HỆ THỐNG MULTIPLAYER ONLINE
+- Nhiều người chơi cùng xuất hiện trong một thế giới.
+- Đồng bộ vị trí nhân vật.
+- Đồng bộ hoạt ảnh.
+- Đồng bộ kỹ năng.
+- Đồng bộ trạng thái chiến đấu.
+- Chat trực tuyến.
+- Danh sách bạn bè.
+- Mời tổ đội.
+- Rời tổ đội.
+- Hiển thị tên người chơi.
+- Hiển thị cảnh giới.
+- Đồng bộ Boss thế giới.
+- Đồng bộ nhiệm vụ nhóm.
+- Kết nối lại khi mất mạng.
+Thiết kế server-authoritative, xác thực dữ liệu phía máy chủ. Không giả lập multiplayer bằng cách tạo NPC mang tên người chơi.
+PHẦN 24. HỆ THỐNG TỔ ĐỘI VÀ BẠN BÈ
+- Thêm bạn bè.
+- Xóa bạn bè.
+- Chặn người chơi.
+- Gửi lời mời tổ đội.
+- Tạo tổ đội.
+- Phân quyền đội trưởng.
+- Theo dõi vị trí đồng đội.
+- Chia sẻ nhiệm vụ.
+- Phân phối phần thưởng.
+- Tham gia bí cảnh theo nhóm.
+- Hiển thị trạng thái online/offline.
+PHẦN 25. HỆ THỐNG TÔNG MÔN NÂNG CAO
+
+
+
+
+19
+
+
+
+
+
+
+- Thành lập tông môn.
+- Gia nhập và rời tông môn.
+- Bổ nhiệm chưởng môn.
+- Trưởng lão và hộ pháp.
+- Đệ tử nội môn, ngoại môn.
+- Cống hiến tông môn.
+- Kho tài nguyên chung.
+- Nhiệm vụ tông môn.
+- Công trình tông môn.
+- Đại hội tông môn.
+- Tranh đoạt tài nguyên.
+- Chiến tranh tông môn.
+- Bảng xếp hạng tông môn.
+PHẦN 26. HỆ THỐNG CỐT TRUYỆN VÀ LỰA CHỌN
+- Cốt truyện chính có nhiều chương.
+- Các tuyến truyện phụ.
+- Đối thoại NPC có lựa chọn.
+- Lựa chọn ảnh hưởng đến diễn biến.
+- Nhiệm vụ ẩn.
+- Bí mật lịch sử thế giới.
+- Các nhân vật có câu chuyện riêng.
+- Cutscene 3D.
+- Hội thoại có biểu cảm nhân vật.
+- Lưu các lựa chọn quan trọng.
+- Nhiều kết thúc tùy tiến trình.
+Không sử dụng hội thoại ngẫu nhiên thiếu liên kết với cốt truyện.
+PHẦN 27. HỆ THỐNG BÍ CẢNH VÀ PHÓ BẢN
+
+
+
+
+19
+
+
+
+
+
+
+- Bí cảnh giới hạn thời gian.
+- Bí cảnh khám phá.
+- Bí cảnh tổ đội.
+- Bí cảnh thử thách.
+- Phó bản Boss.
+- Phó bản nhiều tầng.
+- Cơ chế giải đố.
+- Cửa ải thử luyện.
+- Rương kho báu.
+- Phần thưởng theo độ khó.
+- Cơ chế hồi sinh và thoát phó bản.
+- Sinh thành bản đồ và thử thách theo cấu hình.
+PHẦN 28. HỆ THỐNG NGHỀ NGHIỆP TU TIÊN
+- Luyện Đan Sư.
+- Luyện Khí Sư.
+- Trận Pháp Sư.
+- Phù Sư.
+- Ngự Thú Sư.
+- Linh Thực Sư.
+- Khai Khoáng Sư.
+- Giám Định Sư.
+Mỗi nghề nghiệp có:
+- Cấp độ nghề.
+- Kinh nghiệm nghề.
+- Công thức riêng.
+- Nguyên liệu.
+- Kỹ năng nghề.
+- Trang bị hỗ trợ.
+- Thành tựu nghề nghiệp.
+- Sản phẩm có độ hiếm.
+PHẦN 29. HỆ THỐNG ĐAN DƯỢC VÀ LÒ LUYỆN ĐAN
+- Lò luyện đan 3D.
+- Nguyên liệu luyện đan.
+- Công thức đan dược.
+- Phẩm chất đan dược.
+- Tỷ lệ thành công.
+- Cấp độ luyện đan.
+- Hiệu ứng khi luyện thành.
+- Hệ thống lưu công thức.
+- Đan dược tăng kinh nghiệm.
+- Đan dược hồi phục.
+- Đan dược hỗ trợ đột phá.
+Mỗi công thức phải có dữ liệu đầu vào, đầu ra và điều kiện rõ ràng.
+PHẦN 30. HỆ THỐNG PHÁP BẢO VÀ VŨ KHÍ THẦN BINH
+
+
+
+
+15
+
+
+
+
+
+
+- Thần kiếm.
+- Tiên kiếm.
+- Ma kiếm.
+- Pháp trượng.
+- Linh châu.
+- Thần đỉnh.
+- Pháp luân.
+- Chuông cổ.
+- Hộ thân pháp bảo.
+- Pháp bảo có cấp độ.
+- Nâng cấp pháp bảo.
+- Thức tỉnh pháp bảo.
+- Kỹ năng riêng của pháp bảo.
+- Hiệu ứng ngoại hình theo cấp độ.
+PHẦN 31. HỆ THỐNG THẾ GIỚI SỐNG
+- NPC có lịch trình sinh hoạt.
+- NPC di chuyển giữa các địa điểm.
+- NPC có hoạt động ngày và đêm.
+- Thương nhân có thời gian hoạt động.
+- Sinh vật xuất hiện theo khu vực.
+- Chim bay trên bầu trời.
+- Cá bơi dưới nước.
+- Động vật có hành vi riêng.
+- Cây cối phản ứng với gió.
+- Môi trường phản ứng với thời tiết.
+- Các sự kiện môi trường ngẫu nhiên.
+PHẦN 32. HỆ THỐNG SỰ KIỆN THẾ GIỚI
+- Thiên tài địa bảo xuất hiện.
+- Boss thế giới xuất hiện.
+- Bí cảnh mở cửa.
+- Thiên kiếp đặc biệt.
+- Đại hội tu tiên.
+- Đấu giá hội.
+- Sự kiện săn yêu thú.
+- Sự kiện thu thập tài nguyên.
+- Sự kiện tông môn.
+- Sự kiện theo mùa.
+Mỗi sự kiện có thời gian, điều kiện tham gia, tiến trình và phần thưởng. Sự kiện online phải được điều khiển bởi server.
+PHẦN 33. HỆ THỐNG THIÊN KIẾP VÀ ĐỘT PHÁ NÂNG CAO
+- Thiên kiếp riêng cho từng cảnh giới.
+- Nhiều giai đoạn thử thách.
+- Hiệu ứng bầu trời biến đổi.
+- Mây kiếp tụ hội.
+- Sấm sét và ánh sáng.
+- Pháp trận bảo vệ.
+- Hệ thống chuẩn bị tài nguyên.
+- Thành công và thất bại có xử lý riêng.
+- Phần thưởng đột phá.
+- Cảnh giới và danh hiệu mới.
+PHẦN 34. HỆ THỐNG TÙY CHỈNH NHÂN VẬT
+- Tùy chỉnh khuôn mặt.
+- Kiểu tóc.
+- Màu tóc.
+- Trang phục.
+- Phụ kiện.
+- Vũ khí hiển thị.
+- Hiệu ứng linh lực.
+- Danh hiệu.
+- Khung avatar.
+- Ngoại hình khi chiến đấu.
+- Ngoại hình khi ngự kiếm.
+Mọi tùy chỉnh phải tương thích với rig và model thực tế.
+PHẦN 35. HỆ THỐNG GIAO DIỆN MMORPG NÂNG CAO
+
+
+
+
+16
+
+
+
+
+
+
+Bổ sung:
+- Chat tổng.
+- Chat thế giới.
+- Chat riêng.
+- Chat tổ đội.
+- Chat tông môn.
+- Danh sách người chơi gần đó.
+- Thông tin mục tiêu.
+- Bảng xếp hạng.
+- Bảng sự kiện.
+- Bảng giao dịch.
+- Bảng thư.
+- Hộp thư phần thưởng.
+- Hệ thống đánh dấu mục tiêu.
+- Thanh trạng thái hiệu ứng.
+- Thanh kỹ năng có thể tùy chỉnh vị trí.
+PHẦN 36. HỆ THỐNG THƯ VÀ QUÀ TẶNG
+- Gửi thư trong game.
+- Nhận thư.
+- Đính kèm vật phẩm.
+- Gửi quà.
+- Lịch sử nhận quà.
+- Thông báo thư mới.
+- Hộp thư hệ thống.
+- Quà tặng sự kiện.
+Đối với bản online, giao dịch thư và vật phẩm phải được xác thực phía server.
+PHẦN 37. HỆ THỐNG CHỐNG GIAN LẬN VÀ BẢO MẬT
+- Xác thực dữ liệu phía server.
+- Kiểm tra tốc độ di chuyển.
+- Kiểm tra trạng thái chiến đấu.
+- Kiểm tra quyền sử dụng kỹ năng.
+- Chống sửa số lượng vật phẩm.
+- Chống nhận thưởng nhiều lần.
+- Chống giả mạo yêu cầu giao dịch.
+- Giới hạn tốc độ API.
+- Ghi nhật ký sự kiện quan trọng.
+- Phát hiện hành vi bất thường.
+- Sao lưu dữ liệu người chơi.
+Không tin tưởng dữ liệu quan trọng do client gửi lên.
+PHẦN 38. HỆ THỐNG QUẢN TRỊ GAME ADMIN
+- Dashboard tổng quan.
+- Quản lý người chơi.
+- Quản lý tài khoản.
+- Quản lý nhân vật.
+- Quản lý vật phẩm.
+- Quản lý nhiệm vụ.
+- Quản lý Boss.
+- Quản lý bản đồ.
+- Quản lý sự kiện.
+- Quản lý máy chủ.
+- Quản lý báo cáo lỗi.
+- Nhật ký hoạt động.
+- Công cụ kiểm tra dữ liệu.
+Phân quyền Admin, Moderator và Game Master. Tất cả thao tác quản trị phải được xác thực và ghi nhật ký.
+PHẦN 39. HỆ THỐNG PHÂN TÍCH VÀ THEO DÕI HIỆU NĂNG
+- FPS.
+- Frame time.
+- Draw calls.
+- Triangle count.
+- Texture memory.
+- RAM sử dụng.
+- Thời gian tải model.
+- Thời gian tải bản đồ.
+- Số lượng NPC.
+- Số lượng particle.
+- Lỗi JavaScript.
+- Lỗi tải tài nguyên.
+- Theo dõi hiệu suất theo khu vực.
+Có chế độ Developer Debug bật/tắt trong Settings.
+PHẦN 40. HỆ THỐNG KIẾN TRÚC VÀ PHÁT HÀNH GAME
+- Quản lý phiên bản game.
+- Quản lý phiên bản dữ liệu.
+- Asset Bundle.
+- Tải tài nguyên theo khu vực.
+- Kiểm tra tính toàn vẹn asset.
+- Cơ chế cập nhật game.
+- Changelog.
+- Màn hình bảo trì.
+- Hệ thống thông báo phiên bản mới.
+- Sao lưu và khôi phục Save.
+- Xử lý lỗi khi cập nhật.
+- Phân biệt môi trường Development, Staging và Production.
+PHẦN 41. HỆ THỐNG KIỂM THỬ CHẤT LƯỢNG GAME
+Xây dựng bộ kiểm thử tự động:
+- Kiểm tra tải nhân vật.
+- Kiểm tra animation.
+- Kiểm tra chuyển đảo.
+- Kiểm tra va chạm.
+- Kiểm tra kỹ năng.
+- Kiểm tra sát thương.
+- Kiểm tra nhận thưởng.
+- Kiểm tra lưu game.
+- Kiểm tra tải game.
+- Kiểm tra giao dịch.
+- Kiểm tra nhiệm vụ.
+- Kiểm tra hiệu năng.
+- Kiểm tra lỗi console.
+Không chỉ kiểm tra giao diện mà phải kiểm tra logic thực tế.
+PHẦN 42. HỆ THỐNG KIẾN TRÚC DỮ LIỆU GAME
+Thiết kế Data-Driven Architecture:
+- Character Database.
+- Item Database.
+- Skill Database.
+- Monster Database.
+- Boss Database.
+- Quest Database.
+- Map Database.
+- Cultivation Database.
+- Equipment Database.
+- Recipe Database.
+- Achievement Database.
+- Event Database.
+Tách dữ liệu khỏi logic lập trình. Sử dụng ID duy nhất, kiểm tra tham chiếu và versioning để dễ mở rộng.
+PHẦN 43. HỆ THỐNG HỖ TRỢ NGƯỜI CHƠI
+- Trung tâm trợ giúp.
+- Hướng dẫn sử dụng.
+- FAQ.
+- Gửi báo lỗi.
+- Báo cáo người chơi.
+- Gửi phản hồi.
+- Lịch sử hỗ trợ.
+- Thông báo bảo trì.
+- Hướng dẫn cập nhật.
+PHẦN 44. QUY TẮC TRIỂN KHAI TỔNG THỂ
+Đây là phần rất quan trọng, nên yêu cầu AI tuân thủ:
+1. Không triển khai tất cả hệ thống cùng một lúc.
+2. Không tạo nhiều module trùng chức năng.
+3. Phải kiểm tra source code trước khi quyết định tạo file.
+4. Mỗi tính năng phải có dữ liệu, logic, giao diện và kiểm thử.
+5. Ưu tiên hệ thống nền tảng trước hệ thống phụ.
+6. Không sử dụng dữ liệu giả để báo cáo tính năng đã hoàn thành.
+7. Không tải asset không rõ giấy phép.
+8. Không để AI tự ý thay đổi công nghệ nền tảng.
+9. Có cơ chế rollback khi thay đổi gây lỗi.
+10. Cập nhật tài liệu kiến trúc sau mỗi giai đoạn.
 tiếp bổ sung các tính năng trên
