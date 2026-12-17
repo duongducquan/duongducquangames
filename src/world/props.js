@@ -88,6 +88,26 @@ export function treeGeometry(kind) {
         { geom: new THREE.IcosahedronGeometry(0.25, 0), color: 0x8ecdf8, matrix: M(-0.3, 1.9, -0.1) }
       ];
       break;
+    case 'willow': {
+      // liễu: thân cong + nhiều dải lá rủ
+      parts.push({ geom: new THREE.CylinderGeometry(0.12, 0.24, 2.4, 6), color: 0x5a4a34, matrix: M(0, 1.2, 0) });
+      parts.push({ geom: new THREE.SphereGeometry(1.5, 8, 6), color: 0x6fae4e, matrix: M(0, 2.9, 0) });
+      for (let i = 0; i < 9; i++) {
+        const a = i / 9 * Math.PI * 2;
+        const rr = 0.9 + (i % 3) * 0.25;
+        const h = 1.5 + (i % 4) * 0.35;
+        parts.push({ geom: new THREE.ConeGeometry(0.22, h, 4), color: i % 2 ? 0x7cc45a : 0x8ed468, matrix: M(Math.cos(a) * rr, 2.8 - h / 2, Math.sin(a) * rr) });
+      }
+      break;
+    }
+    case 'peach': {
+      // cây đào hoa: tán hồng, hợp cảnh tiên hiệp
+      parts.push({ geom: new THREE.CylinderGeometry(0.1, 0.2, 1.7, 6), color: 0x4a3a2c, matrix: M(0, 0.85, 0) });
+      parts.push({ geom: new THREE.SphereGeometry(1.1, 7, 5), color: 0xffb0c8, matrix: M(0, 2.1, 0) });
+      parts.push({ geom: new THREE.SphereGeometry(0.7, 6, 5), color: 0xffc8da, matrix: M(0.6, 1.7, 0.3) });
+      parts.push({ geom: new THREE.SphereGeometry(0.55, 6, 5), color: 0xff9ab8, matrix: M(-0.55, 1.85, -0.3) });
+      break;
+    }
     case 'coral':
       for (let i = 0; i < 4; i++) {
         const a = i / 4 * Math.PI * 2;
@@ -99,6 +119,46 @@ export function treeGeometry(kind) {
   }
   treeGeoms[kind] = mergeGeoms(parts);
   return treeGeoms[kind];
+}
+
+// ---------- cỏ / hoa / lau sậy (geometry instanced) ----------
+export function grassBlade() {
+  if (treeGeoms._grass) return treeGeoms._grass;
+  const parts = [];
+  for (let i = 0; i < 5; i++) {
+    const a = i / 5 * Math.PI * 2, r = (i % 2 ? 0.1 : 0.05);
+    const h = 0.4 + (i % 3) * 0.18;
+    parts.push({ geom: new THREE.ConeGeometry(0.035, h, 3), color: i % 2 ? 0x6fae4e : 0x7cc45a, matrix: M(Math.cos(a) * r, h / 2, Math.sin(a) * r, (i % 2 ? 1 : -1) * 0.15, 0, (i % 3 - 1) * 0.1) });
+  }
+  treeGeoms._grass = mergeGeoms(parts);
+  return treeGeoms._grass;
+}
+
+export function flowerPatch() {
+  if (treeGeoms._flower) return treeGeoms._flower;
+  const parts = [];
+  const petals = [0xffb0c8, 0xffe08a, 0xc8a8ff, 0xffffff];
+  for (let i = 0; i < 4; i++) {
+    const a = i / 4 * Math.PI * 2, r = 0.22 + (i % 2) * 0.16;
+    const c = petals[i % petals.length];
+    parts.push({ geom: new THREE.CylinderGeometry(0.015, 0.02, 0.32, 4), color: 0x4a7a3a, matrix: M(Math.cos(a) * r, 0.16, Math.sin(a) * r) });
+    parts.push({ geom: new THREE.SphereGeometry(0.075, 6, 4), color: c, matrix: M(Math.cos(a) * r, 0.36, Math.sin(a) * r) });
+  }
+  treeGeoms._flower = mergeGeoms(parts);
+  return treeGeoms._flower;
+}
+
+export function reedClump() {
+  if (treeGeoms._reed) return treeGeoms._reed;
+  const parts = [];
+  for (let i = 0; i < 7; i++) {
+    const a = i / 7 * Math.PI * 2, r = 0.12 + (i % 3) * 0.1;
+    const h = 1.2 + (i % 4) * 0.5;
+    parts.push({ geom: new THREE.CylinderGeometry(0.02, 0.03, h, 4), color: 0x8a9a5a, matrix: M(Math.cos(a) * r, h / 2, Math.sin(a) * r, 0, 0, (i % 2 ? 1 : -1) * 0.08) });
+    parts.push({ geom: new THREE.CylinderGeometry(0.05, 0.05, 0.22, 5), color: 0xc8b880, matrix: M(Math.cos(a) * r, h, Math.sin(a) * r) });
+  }
+  treeGeoms._reed = mergeGeoms(parts);
+  return treeGeoms._reed;
 }
 
 export function rockGeometry() {

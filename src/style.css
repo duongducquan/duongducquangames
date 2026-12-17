@@ -79,9 +79,9 @@ canvas { display: block; }
 
 #minimap-wrap { position: absolute; top: 14px; right: 14px; width: 180px; text-align: center; }
 #minimap { width: 180px; height: 180px; border: 1px solid var(--gold-dim); border-radius: 50%; background: rgba(14,11,8,.85); }
-#minimap-island { font-size: 13px; color: var(--gold); letter-spacing: 3px; margin-top: 4px; text-shadow: 0 0 8px rgba(216,176,74,.4); }
+#minimap-island { font-size: 11px; color: var(--gold); letter-spacing: 1px; margin-top: 4px; text-shadow: 0 0 8px rgba(216,176,74,.4); white-space: nowrap; }
 
-#quest-tracker { position: absolute; top: 224px; right: 14px; width: 250px; padding: 10px 12px; background: rgba(14,11,8,.75); border: 1px solid #3a3122; border-radius: 3px; font-size: 12px; }
+#quest-tracker { position: absolute; top: 234px; right: 14px; width: 250px; padding: 10px 12px; background: rgba(14,11,8,.75); border: 1px solid #3a3122; border-radius: 3px; font-size: 12px; }
 #quest-tracker h4 { color: var(--gold); font-size: 12px; letter-spacing: 2px; margin-bottom: 6px; }
 #quest-tracker .q { margin-bottom: 8px; line-height: 1.5; }
 #quest-tracker .q .qn { color: var(--parch); }

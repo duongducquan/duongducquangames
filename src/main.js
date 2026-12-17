@@ -5,6 +5,7 @@ import { input } from './core/input.js';
 import { saveGame, loadGame, loadGameAsync } from './core/save.js';
 import { setVolume, sfx } from './core/audio.js';
 import { vfx } from './gfx/vfx.js';
+import { nature } from './gfx/nature.js';
 import { World, ISLANDS } from './world/world.js';
 import { weather } from './world/weather.js';
 import { Player } from './entities/player.js';
@@ -56,6 +57,9 @@ assets.loadReady(['Soldier', 'Fox', 'CesiumMan']).then(r => {
 });
 loadEnemyLib();
 setVolume(game.volume);
+
+// thác nước + đàn chim GLB + bươm bướm (nạp model Parrot/Flamingo/Stork CC0)
+nature.init(world);
 
 // ---------- hành động game mà các module gọi ngược về ----------
 game.addItem = (id, n = 1) => {
@@ -309,6 +313,7 @@ game.backToMenu = () => {
   if (game.pet) { game.pet.remove(); game.pet = null; }
   game.state = 'menu';
   stage.active = true;
+  stage.group.visible = true;
   stage.setMode('menu');
   stage.setLook(stage.defaultLook());
   menu.show();
@@ -447,6 +452,7 @@ engine.onTick(dt => {
   world.update(dt, p.pos);
   const curDef = world.currentIsland()?.def;
   weather.update(dt, p.pos, curDef?.sky?.fogD || 0.0026);
+  nature.update(dt, world.currentKey);
   tribulation.update(dt, game);
   secretRealm.update(dt, game);
   if (input.pressed('help')) game.tutorial?.show(true);
@@ -495,6 +501,7 @@ function startGame(look, name, saved) {
   loginFlow.hide();
   creation.hide();
   stage.active = false;
+  stage.group.visible = false;
   game.quests = saved?.quests || newQuestState();
   game.stats = saved?.stats || newStats();
   game.daily = saved?.daily || { date: localDate(), counts: {}, claimed: {} };

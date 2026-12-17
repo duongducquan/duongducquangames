@@ -70,10 +70,11 @@ class Engine {
     }));
     this.scene.add(this.stars);
 
-    // hậu kỳ: bloom (bật ở quality cao)
+    // hậu kỳ: bloom (tắt mặc định để tránh lỗi màn hình đen trên một số GPU/driver, bật khi cần)
     this.composer = new EffectComposer(this.renderer);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
-    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.45, 0.55, 0.85);
+    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.35, 0.5, 0.9);
+    this.bloomPass.enabled = false;
     this.composer.addPass(this.bloomPass);
     this.composer.addPass(new OutputPass());
 
@@ -123,7 +124,7 @@ class Engine {
     this.renderer.setPixelRatio(q === 'high' ? Math.min(devicePixelRatio, 1.5) : 1);
     this.renderer.shadowMap.enabled = q === 'high';
     this.sun.castShadow = q === 'high';
-    this.bloomPass.enabled = q === 'high';
+    this.bloomPass.enabled = false;
     this.scene.traverse(o => { if (o.material) o.material.needsUpdate = true; });
   }
 
@@ -168,9 +169,13 @@ class Engine {
     const clock = new THREE.Clock();
     const loop = () => {
       const dt = Math.min(clock.getDelta(), 0.05);
-      this.updateDayNight(dt);
-      for (const cb of this.ticks) cb(dt);
-      if (this.bloomPass.enabled) this.composer.render();
+      try {
+        this.updateDayNight(dt);
+        for (const cb of this.ticks) cb(dt);
+      } catch (err) {
+        console.error('Tick error:', err);
+      }
+      if (this.bloomPass?.enabled) this.composer.render();
       else this.renderer.render(this.scene, this.camera);
     };
     this.renderer.setAnimationLoop(loop);

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { engine } from '../core/engine.js';
 import { makeIsland } from './terrain.js';
 import {
-  treeGeometry, rockGeometry, pagoda, gate, house, statue, monument, spike,
+  treeGeometry, rockGeometry, grassBlade, flowerPatch, reedClump, pagoda, gate, house, statue, monument, spike,
   crystalCluster, lanternPost, brazier, herbMesh, oreMesh, portalMesh, chest, cloudPuff, makeRng
 } from './props.js';
 
@@ -13,7 +13,7 @@ export const ISLANDS = [
     radius: 140, heightScale: 26, seed: 11, y: 0,
     palette: { low: 0x5e8c4a, mid: 0x74a35a, high: 0xb0a888, cliff: 0x7a7468 },
     sky: { top: '#7fb4e0', bottom: '#e8f4ee', fog: 0xcfe3d8, fogD: 0.0026, sun: 0xfff2d8, hemiSky: 0xcfe8ff },
-    trees: [['bamboo', 90], ['pine', 50]], rockCount: 40,
+    trees: [['bamboo', 70], ['pine', 40], ['willow', 18], ['peach', 20]], rockCount: 40,
     water: { y: -1.2, color: 0x3f7fbf, opacity: 0.65 },
     structures: [
       { t: 'pagoda', x: 0, z: -30, a: { levels: 2, wallColor: 0xc9b490, roofColor: 0x4a5a6a, trimColor: 0xd8b04a, scale: 1.3 } },
@@ -43,7 +43,7 @@ export const ISLANDS = [
     radius: 165, heightScale: 60, seed: 22, y: 14, peak: true, peakR: 70, peakH: 46,
     palette: { low: 0x4a7a52, mid: 0x5a8a62, high: 0xc8d4dc, cliff: 0x6a7480 },
     sky: { top: '#6a9cc8', bottom: '#e4f0ea', fog: 0xc2d8d4, fogD: 0.0032, sun: 0xf4ead0, hemiSky: 0xc4dcf0 },
-    trees: [['pine', 120], ['bamboo', 60]], rockCount: 55,
+    trees: [['pine', 100], ['bamboo', 50], ['peach', 22]], rockCount: 55,
     structures: [
       { t: 'pagoda', x: 0, z: -40, a: { levels: 4, wallColor: 0xd8ccb4, roofColor: 0x3a5a4a, trimColor: 0xd8b04a, scale: 2.2 } },
       { t: 'gate', x: 0, z: -8, ry: 0, a: { scale: 1.4 } },
@@ -130,7 +130,7 @@ export const ISLANDS = [
     radius: 160, heightScale: 58, seed: 55, y: 22,
     palette: { low: 0xd8e4ec, mid: 0xe8f0f4, high: 0xffffff, cliff: 0x9ab4c8 },
     sky: { top: '#8ab4d8', bottom: '#f0f8ff', fog: 0xdceaf4, fogD: 0.003, sun: 0xf0f8ff, hemiSky: 0xd0e8ff },
-    trees: [['pineSnow', 110], ['crystalTree', 25]], rockCount: 45,
+    trees: [['pineSnow', 100], ['crystalTree', 25], ['peach', 10]], rockCount: 45,
     structures: [
       { t: 'pagoda', x: 0, z: -36, a: { levels: 3, wallColor: 0xe8f0f6, roofColor: 0x6a9ac8, trimColor: 0xb8d8f0, scale: 2.0 } },
       { t: 'gate', x: 0, z: -6, ry: 0, a: { scale: 1.3, color: 0x4a6a8a, trim: 0xb8d8f0 } },
@@ -157,7 +157,7 @@ export const ISLANDS = [
     radius: 150, heightScale: 34, seed: 66, y: 2,
     palette: { low: 0x4a8a8a, mid: 0x5aa0a0, high: 0xc8e0d8, cliff: 0x3a6a70 },
     sky: { top: '#4a88b8', bottom: '#b8e4e0', fog: 0x9ed4d0, fogD: 0.0034, sun: 0xc8f0e8, hemiSky: 0xa8e0e0 },
-    trees: [['coral', 100]], rockCount: 35,
+    trees: [['coral', 80], ['willow', 14]], rockCount: 35,
     water: { y: -0.6, color: 0x2a8ab8, opacity: 0.55 },
     structures: [
       { t: 'pagoda', x: 0, z: -34, a: { levels: 3, wallColor: 0xcfe8e4, roofColor: 0x2a6a8a, trimColor: 0xf0d488, scale: 2.1 } },
@@ -212,7 +212,7 @@ export const ISLANDS = [
     radius: 165, heightScale: 40, seed: 88, y: 48,
     palette: { low: 0xc8b888, mid: 0xd8ccA8, high: 0xf0e8d0, cliff: 0x9a8a6a },
     sky: { top: '#7a9ad8', bottom: '#f8e8c0', fog: 0xe8dcc0, fogD: 0.0024, sun: 0xfff0c8, hemiSky: 0xf0e0c0 },
-    trees: [['pine', 40], ['crystalTree', 30]], rockCount: 30,
+    trees: [['pine', 40], ['crystalTree', 30], ['peach', 16], ['willow', 12]], rockCount: 30,
     structures: [
       { t: 'pagoda', x: 0, z: -44, a: { levels: 5, wallColor: 0xe8dcC4, roofColor: 0xd8b04a, trimColor: 0xfff0c0, scale: 2.6 } },
       { t: 'gate', x: 0, z: -10, ry: 0, a: { scale: 1.6, color: 0xd8b04a, trim: 0xfff0c0 } },
@@ -319,6 +319,33 @@ export class World {
     }
     rinst.count = rp;
     island.group.add(rinst);
+
+    // cỏ + hoa + lau sậy instanced (trừ đảo ma vực / hoả)
+    const barren = def.key === 'mavuc' || def.key === 'hoadiem';
+    const scatter = (geo, count, minH = 0.4, scaleMax = 1, tint = null) => {
+      const inst = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }), count);
+      let p = 0, g2 = 0;
+      while (p < count && g2++ < count * 6) {
+        const a = rng() * Math.PI * 2, r = Math.sqrt(rng()) * R * 0.92;
+        const x = Math.cos(a) * r, z = Math.sin(a) * r;
+        const h = island.heightAt(x, z);
+        if (h < minH || h > def.heightScale * 0.6) continue;
+        if (this._nearStructure(def, x, z, 5)) continue;
+        const s = 0.7 + rng() * scaleMax;
+        inst.setMatrixAt(p++, new THREE.Matrix4().compose(
+          new THREE.Vector3(x, h - 0.03, z),
+          new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rng() * Math.PI * 2, 0)),
+          new THREE.Vector3(s, s, s)
+        ));
+      }
+      inst.count = p;
+      island.group.add(inst);
+    };
+    if (!barren) {
+      scatter(grassBlade(), 350, 0.4, 0.9);
+      scatter(flowerPatch(), 90, 0.5, 0.7);
+    }
+    scatter(reedClump(), 40, -0.8, 0.9); // lau sậy cả ven biển
   }
 
   _nearStructure(def, x, z, d) {

@@ -174,6 +174,10 @@ export function buildHumanoid(opts = {}) {
       const tail = box(0.13 * s, 0.38 * s, 0.05 * s, hc, -0.48 * s);
       tail.position.z = -headR * 0.8;
       B.head.add(tail);
+      // quan phát small trên đỉnh đầu cho tóc thả (kiểu kiếm khách)
+      const guan = cyl(0.042 * s, 0.05 * s, 0.045 * s, o.trimColor);
+      guan.position.set(0, 0.245 * s, -0.008 * s);
+      B.head.add(guan);
     } else if (o.hair === 'ponytail') {
       const tie = cyl(0.038 * s, 0.042 * s, 0.035 * s, o.trimColor);
       tie.position.set(0, 0.16 * s, -headR * 0.85);
@@ -190,16 +194,26 @@ export function buildHumanoid(opts = {}) {
   B.neck.add(neckM);
 
   const chestW = shoulderW * 2.1 * s;
-  const chest = box(chestW, 0.3 * s, 0.16 * s, o.robeColor, 0.12 * s);
-  B.chest.add(chest);
-  const collar = box(chestW * 1.02, 0.05 * s, 0.17 * s, o.trimColor, 0.26 * s);
-  B.chest.add(collar);
-  const lapel = box(chestW * 0.55, 0.24 * s, 0.02 * s, o.trimColor, 0.14 * s);
-  lapel.position.set(-chestW * 0.16, 0.14 * s, 0.085 * s);
-  lapel.rotation.z = 0.5;
-  B.chest.add(lapel);
+  // thân trên: trụ thon oval (không còn hộp khối) + lớp áo trong trắng, cổ áo chéo chữ V
+  const torso = cyl(chestW * 0.42, chestW * 0.34, 0.36 * s, o.robeColor);
+  torso.position.y = 0.13 * s;
+  torso.scale.z = 0.62;
+  B.chest.add(torso);
+  const inner = cyl(chestW * 0.34, chestW * 0.3, 0.3 * s, 0xf2ede0);
+  inner.position.set(0, 0.12 * s, 0.03 * s);
+  inner.scale.z = 0.5;
+  B.chest.add(inner);
+  for (const sx of [-1, 1]) {
+    // vạt cổ chéo mỏng từ vai hội tụ về giữa ngực (chữ V)
+    const lapel = box(chestW * 0.09, 0.26 * s, 0.018 * s, o.trimColor);
+    lapel.position.set(sx * chestW * 0.05, 0.11 * s, chestW * 0.27);
+    lapel.rotation.z = -sx * 0.35;
+    B.chest.add(lapel);
+  }
 
-  const belly = box(chestW * 0.92, 0.18 * s, 0.15 * s, o.robeColor, 0.02 * s);
+  const belly = cyl(chestW * 0.36, chestW * 0.3, 0.16 * s, o.robeColor);
+  belly.position.y = 0.02 * s;
+  belly.scale.z = 0.6;
   B.spine.add(belly);
   const belt = box(chestW * 1.02, 0.065 * s, 0.18 * s, o.trimColor, -0.08 * s);
   B.spine.add(belt);
@@ -216,11 +230,11 @@ export function buildHumanoid(opts = {}) {
 
   const pelvis = box(hipW * 2.3 * s, 0.14 * s, 0.16 * s, o.pantsColor, -0.02 * s);
   B.hips.add(pelvis);
-  const skirt = cyl(hipW * 1.4 * s + 0.06 * s, hipW * 3.1 * s + 0.12 * s, 0.62 * s, o.robeColor);
+  const skirt = cyl(hipW * 1.4 * s + 0.06 * s, hipW * 2.2 * s + 0.08 * s, 0.62 * s, o.robeColor);
   skirt.position.y = -0.36 * s;
   B.hips.add(skirt);
   if (female) {
-    const skirt2 = cyl(hipW * 3.1 * s + 0.1 * s, hipW * 3.6 * s + 0.16 * s, 0.16 * s, o.trimColor, { transparent: true, opacity: 0.35 });
+    const skirt2 = cyl(hipW * 2.2 * s + 0.08 * s, hipW * 2.7 * s + 0.14 * s, 0.16 * s, o.trimColor, { transparent: true, opacity: 0.35 });
     skirt2.position.y = -0.74 * s;
     B.hips.add(skirt2);
   }
@@ -229,14 +243,16 @@ export function buildHumanoid(opts = {}) {
     const up = cyl(0.055 * s, 0.05 * s, 0.26 * s, o.robeColor);
     up.position.y = -0.14 * s;
     B['armUpper' + side].add(up);
-    B['armUpper' + side].add(sph(0.07 * s, o.robeColor, 10, 8));
-    const lo = cyl(0.048 * s, 0.04 * s, 0.24 * s, o.robeColor);
-    lo.position.y = -0.12 * s;
+    // tay áo rộng bay kiểu cổ trang
+    const lo = cyl(0.05 * s, 0.115 * s, 0.3 * s, o.robeColor);
+    lo.position.y = -0.14 * s;
     B['armLower' + side].add(lo);
-    const sleeve = cyl(0.055 * s, 0.085 * s, 0.14 * s, o.trimColor);
-    sleeve.position.y = -0.2 * s;
-    B['armLower' + side].add(sleeve);
-    B['hand' + side].add(sph(0.05 * s, o.monster ? 0x7a8a5a : skin, 8, 6));
+    const cuff = cyl(0.118 * s, 0.122 * s, 0.045 * s, o.trimColor);
+    cuff.position.y = -0.28 * s;
+    B['armLower' + side].add(cuff);
+    const hand = sph(0.048 * s, o.monster ? 0x7a8a5a : skin, 8, 6);
+    hand.position.y = -0.06 * s;
+    B['hand' + side].add(hand);
   }
 
   for (const side of ['L', 'R']) {

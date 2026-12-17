@@ -1,0 +1,290 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { makeRng } from '../world/props.js';
+
+// ================= THÁC NƯỚC =================
+// Vách thác dựng bằng plane + shader sóng chảy, kèm sương mù và hồ dưới chân.
+const FALL_VERT = `
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+
+const FALL_FRAG = `
+  uniform float uTime;
+  uniform vec3 uColorA;
+  uniform vec3 uColorB;
+  varying vec2 vUv;
+  float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  void main() {
+    // dải nước chảy: các vệt dọc trôi nhanh xuống
+    float t = uTime;
+    vec2 uv = vUv;
+    float streak = 0.0;
+    for (int i = 0; i < 3; i++) {
+      float fi = float(i);
+      float speed = 0.55 + fi * 0.35;
+      float scale = 14.0 + fi * 9.0;
+      vec2 p = vec2(uv.x * scale + fi * 7.3, uv.y * 3.0 - t * speed);
+      p.x += sin(p.y * 0.8 + fi) * 0.12;
+      streak += smoothstep(0.62, 1.0, hash(floor(p))) * (1.0 / (fi + 1.0));
+    }
+    streak = clamp(streak, 0.0, 1.0);
+    // rìa trên mờ dần (nước tuột từ vách)
+    float edge = smoothstep(0.0, 0.18, uv.y) * smoothstep(1.02, 0.86, uv.y);
+    vec3 col = mix(uColorA, uColorB, streak);
+    float alpha = (0.32 + streak * 0.6) * edge;
+    gl_FragColor = vec4(col, alpha);
+  }
+`;
+
+export function waterfallMesh({ width = 8, height = 14, colorA = 0xbfe8ff, colorB = 0xffffff } = {}) {
+  const group = new THREE.Group();
+  const uni = {
+    uTime: { value: 0 },
+    uColorA: { value: new THREE.Color(colorA) },
+    uColorB: { value: new THREE.Color(colorB) }
+  };
+  const mat = new THREE.ShaderMaterial({
+    vertexShader: FALL_VERT, fragmentShader: FALL_FRAG, uniforms: uni,
+    transparent: true, depthWrite: false, side: THREE.DoubleSide
+  });
+  const fall = new THREE.Mesh(new THREE.PlaneGeometry(width, height, 1, 1), mat);
+  fall.position.y = height / 2;
+  group.add(fall);
+
+  // lớp nước thứ hai hơi lệch cho cảm giác dày
+  const uni2 = { ...uni, uTime: uni.uTime };
+  const mat2 = mat.clone();
+  mat2.uniforms = { uTime: uni.uTime, uColorA: uni.uColorA, uColorB: uni.uColorB };
+  const fall2 = new THREE.Mesh(new THREE.PlaneGeometry(width * 0.72, height * 0.96, 1, 1), mat2);
+  fall2.position.set(width * 0.06, height * 0.52, 0.35);
+  group.add(fall2);
+
+  // vách đá hai bên
+  const cliffMat = new THREE.MeshLambertMaterial({ color: 0x6a6458 });
+  const cliffGeo = new THREE.BoxGeometry(width * 0.55, height * 1.15, width * 0.6);
+  const c1 = new THREE.Mesh(cliffGeo, cliffMat);
+  c1.position.set(-width * 0.78, height * 0.45, 0);
+  c1.castShadow = true;
+  group.add(c1);
+  const c2 = new THREE.Mesh(cliffGeo, cliffMat);
+  c2.position.set(width * 0.78, height * 0.45, 0);
+  c2.castShadow = true;
+  group.add(c2);
+
+  // vũng nước dưới chân (phản chiếu giả bằng màu trong suốt)
+  const pool = new THREE.Mesh(
+    new THREE.CircleGeometry(width * 1.15, 28),
+    new THREE.MeshPhongMaterial({ color: 0x4a9fd8, transparent: true, opacity: 0.7, shininess: 120, specular: 0xbfe8ff })
+  );
+  pool.rotation.x = -Math.PI / 2;
+  pool.position.y = 0.12;
+  group.add(pool);
+
+  // sương mù văng (hạt trắng bay quanh chân thác)
+  const mistGeo = new THREE.BufferGeometry();
+  const n = 60;
+  const mpos = new Float32Array(n * 3);
+  const rng = makeRng(width * 977 + 13);
+  for (let i = 0; i < n; i++) {
+    mpos[i * 3] = (rng() - 0.5) * width * 2.2;
+    mpos[i * 3 + 1] = rng() * 3.5 + 0.3;
+    mpos[i * 3 + 2] = (rng() - 0.5) * width;
+  }
+  mistGeo.setAttribute('position', new THREE.BufferAttribute(mpos, 3));
+  const mist = new THREE.Points(mistGeo, new THREE.PointsMaterial({
+    color: 0xffffff, size: 1.4, transparent: true, opacity: 0.16,
+    blending: THREE.AdditiveBlending, depthWrite: false
+  }));
+  group.add(mist);
+
+  group.userData.tick = (dt) => {
+    uni.uTime.value += dt;
+    mist.rotation.y += dt * 0.12;
+    mist.position.y = Math.sin(uni.uTime.value * 0.7) * 0.3;
+  };
+  return group;
+}
+
+// ================= CHIM BAY =================
+const BIRD_FILES = ['Parrot', 'Flamingo', 'Stork'];
+let _birdGlbs = null;
+
+export async function loadBirdModels() {
+  if (_birdGlbs) return _birdGlbs;
+  const loader = new GLTFLoader();
+  const out = {};
+  await Promise.all(BIRD_FILES.map(name => new Promise(res => {
+    loader.load(`models/${name}.glb`, g => { out[name] = g.scene; res(); }, undefined, () => res());
+  })));
+  _birdGlbs = out;
+  return out;
+}
+
+// Đàn chim bay vòng quanh điểm cho trước (dùng model GLB nếu có, fallback hình tam giác cách điệu)
+export function birdFlock(center, { radius = 22, height = 16, count = 7, speed = 0.35, scale = 0.5, glb = null, color = 0xffffff } = {}) {
+  const group = new THREE.Group();
+  group.position.copy(center);
+  const birds = [];
+  const rng = makeRng(count * 7717 + 3);
+
+  for (let i = 0; i < count; i++) {
+    let mesh;
+    if (glb) {
+      mesh = glb.clone(true);
+      // đảm bảo animation bay nếu model có
+      const g2 = glb.userData && glb.userData.animations;
+      mesh.traverse(o => { if (o.isMesh) { o.castShadow = false; if (o.material && color !== 0xffffff) { o.material = o.material.clone(); o.material.color.lerp(new THREE.Color(color), 0.35); } } });
+      mesh.scale.setScalar(scale * 0.04);
+    } else {
+      // fallback: chim cách điệu 2 cánh tam giác
+      const g = new THREE.BufferGeometry();
+      const wing = 1.1;
+      g.setAttribute('position', new THREE.Float32BufferAttribute([
+        -wing, 0.35, 0, 0, 0, 0.35, 0, -0.15, -0.25,
+        wing, 0.35, 0, 0, -0.15, -0.25, 0, 0, 0.35
+      ], 3));
+      g.computeVertexNormals();
+      mesh = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide }));
+      mesh.scale.setScalar(scale);
+    }
+    group.add(mesh);
+    birds.push({
+      mesh,
+      phase: rng() * Math.PI * 2,
+      r: radius * (0.7 + rng() * 0.6),
+      h: height * (0.85 + rng() * 0.35),
+      sp: speed * (0.85 + rng() * 0.35),
+      dir: rng() > 0.5 ? 1 : -1
+    });
+  }
+
+  const t0 = Math.random() * 10;
+  group.userData.tick = (dt, time) => {
+    const t = t0 + time;
+    for (const b of birds) {
+      const a = t * b.sp * b.dir + b.phase;
+      const x = Math.cos(a) * b.r;
+      const z = Math.sin(a) * b.r;
+      const y = b.h + Math.sin(t * 1.3 + b.phase) * 1.6;
+      const nx = Math.cos(a + 0.08 * b.dir) * b.r;
+      const nz = Math.sin(a + 0.08 * b.dir) * b.r;
+      b.mesh.position.set(x, y, z);
+      b.mesh.lookAt(nx, y, nz);
+      if (!glb) b.mesh.rotation.z = Math.sin(t * 9 + b.phase) * 0.55; // vỗ cánh fallback
+    }
+  };
+  return group;
+}
+
+// ================= BƯỚM BƯỚM =================
+export function butterflySwarm(center, { count = 10, range = 14, color = 0xffd0e8 } = {}) {
+  const group = new THREE.Group();
+  group.position.copy(center);
+  const rng = makeRng(count * 313 + 7);
+  const bflies = [];
+  const colors = [color, 0xfff0a0, 0xa0e8ff, 0xffb0b0];
+  for (let i = 0; i < count; i++) {
+    const g = new THREE.Group();
+    const c = colors[i % colors.length];
+    const wm = new THREE.MeshLambertMaterial({ color: c, side: THREE.DoubleSide, transparent: true, opacity: 0.95 });
+    const wg = new THREE.PlaneGeometry(0.28, 0.2);
+    const wl = new THREE.Mesh(wg, wm); wl.position.x = -0.14;
+    const wr = new THREE.Mesh(wg, wm); wr.position.x = 0.14;
+    g.add(wl, wr);
+    g.scale.setScalar(0.7 + rng() * 0.5);
+    group.add(g);
+    bflies.push({
+      g, wl, wr,
+      cx: (rng() - 0.5) * range, cz: (rng() - 0.5) * range,
+      r: 2 + rng() * 5, sp: 0.6 + rng() * 0.8,
+      ph: rng() * Math.PI * 2, h: 1 + rng() * 2.5
+    });
+  }
+  group.userData.tick = (dt, time) => {
+    for (const b of bflies) {
+      const a = time * b.sp + b.ph;
+      b.g.position.set(
+        b.cx + Math.cos(a) * b.r,
+        b.h + Math.sin(time * 1.7 + b.ph) * 0.7,
+        b.cz + Math.sin(a * 1.3) * b.r
+      );
+      b.g.rotation.y = -a + Math.PI / 2;
+      const flap = Math.sin(time * 14 + b.ph) * 1.1;
+      b.wl.rotation.y = flap; b.wr.rotation.y = -flap;
+    }
+  };
+  return group;
+}
+
+// ================= QUẢN LÝ NATURE =================
+export class NatureSystem {
+  constructor() {
+    this.groups = [];
+    this.time = 0;
+    this.ready = false;
+  }
+
+  async init(world) {
+    const glbs = await loadBirdModels();
+    const picks = Object.values(glbs).filter(Boolean);
+    const defs = world.islands;
+    for (const [key, island] of defs) {
+      const def = island.def;
+      const c = def.center;
+      // thác nước đặt cạnh vách đảo
+      const wRng = makeRng(def.seed * 51 + 3);
+      const wa = wRng() * Math.PI * 2;
+      const wx = Math.cos(wa) * def.radius * 0.78;
+      const wz = Math.sin(wa) * def.radius * 0.78;
+      const wh = island.heightAt(wx, wz);
+      const isHot = def.key === 'hoadiem';
+      const isIce = def.key === 'bangphach';
+      const wf = waterfallMesh({
+        width: 7 + wRng() * 4, height: 10 + wRng() * 8,
+        colorA: isHot ? 0xffb070 : isIce ? 0xcfeaff : 0xbfe8ff,
+        colorB: isHot ? 0xfff0c0 : 0xffffff
+      });
+      wf.position.set(wx, Math.max(wh - 4, def.water?.y ?? 0) , wz);
+      wf.lookAt(c.x, wf.position.y, c.z);
+      island.group.add(wf);
+      this.groups.push({ obj: wf, island: key });
+
+      // đàn chim — dùng GLB ngẫu nhiên
+      const glb = picks.length ? picks[Math.floor(wRng() * picks.length)] : null;
+      const flock = birdFlock(new THREE.Vector3(0, 0, 0), {
+        radius: def.radius * 0.4, height: 20 + wRng() * 10,
+        count: 6 + Math.floor(wRng() * 5), speed: 0.3 + wRng() * 0.2,
+        scale: 3.2, glb, color: def.key === 'mavuc' ? 0x8a6aa8 : 0xffffff
+      });
+      flock.position.set(c.x, c.y + island.heightAt(0, 0), c.z);
+      island.group.add(flock);
+      this.groups.push({ obj: flock, island: key, flock: true });
+
+      // bươm bướm quanh khu trung tâm (đảo bình thường)
+      if (!isHot) {
+        const bf = butterflySwarm(new THREE.Vector3(0, 0, 0), {
+          count: 8, range: 20, color: def.key === 'mavuc' ? 0xc08aff : 0xffd0e8
+        });
+        bf.position.set(c.x, c.y + island.heightAt(0, 0) + 1, c.z);
+        island.group.add(bf);
+        this.groups.push({ obj: bf, island: key });
+      }
+    }
+    this.ready = true;
+  }
+
+  update(dt, currentKey) {
+    if (!this.ready) return;
+    this.time += dt;
+    for (const g of this.groups) {
+      if (g.island !== currentKey) continue;
+      g.obj.userData.tick?.(dt, this.time);
+    }
+  }
+}
+
+export const nature = new NatureSystem();
