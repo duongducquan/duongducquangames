@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { engine } from '../core/engine.js';
 import { buildHumanoid } from '../gfx/humanoid.js';
 import { GltfView } from '../gfx/modelview.js';
-import { cloudPuff, lanternPost } from '../world/props.js';
+import { lanternPost } from '../world/props.js';
+import { assets } from '../core/assets.js';
 
 // Sân khấu 3D cho màn hình chính + tạo nhân vật: đài đá, phù văn, đèn, mây.
 export class PreviewStage {
@@ -13,11 +14,13 @@ export class PreviewStage {
     this.angle = 0.7;
     this.pitch = 0.14;
     this.mode = 'menu';
+    this.baseSky = { ...engine.islandSky };
     this.dist = 7;
     this.distT = 7;
     this.active = true;
     this.dragging = false;
     this.glbs = {};
+    this.pendingModels = new Set();
     this.lastLook = this.defaultLook();
     this._buildDecor();
     this.setLook(this.defaultLook());
@@ -25,7 +28,7 @@ export class PreviewStage {
   }
 
   setGlbs(glbs) {
-    this.glbs = glbs || {};
+    this.glbs = { ...this.glbs, ...(glbs || {}) };
     this.setLook(this.lastLook);
   }
 
@@ -34,38 +37,39 @@ export class PreviewStage {
   }
 
   _buildDecor() {
-    const stone = new THREE.MeshLambertMaterial({ color: 0x8a8578 });
-    const stone2 = new THREE.MeshLambertMaterial({ color: 0x6e6a5e });
-    const p1 = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.5, 0.4, 48), stone);
-    p1.position.y = 0.2; p1.receiveShadow = true;
-    const p2 = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 2.0, 0.35, 48), stone2);
-    p2.position.y = 0.55; p2.receiveShadow = true;
-    const ringMat = new THREE.MeshBasicMaterial({ color: 0xd8b04a, transparent: true, opacity: 0.85 });
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.35, 0.035, 8, 64), ringMat);
-    ring.rotation.x = Math.PI / 2; ring.position.y = 0.74;
-    const ring2 = new THREE.Mesh(new THREE.TorusGeometry(1.65, 0.025, 8, 64), ringMat.clone());
-    ring2.material.opacity = 0.4;
-    ring2.rotation.x = Math.PI / 2; ring2.position.y = 0.73;
+    const previewAmbient = new THREE.HemisphereLight(0xffffff, 0x75685a, 1.8);
+    const previewKey = new THREE.DirectionalLight(0xfff3dc, 3.2);
+    previewKey.position.set(-3.5, 7, 5);
+    previewKey.target.position.set(0, 1.2, 0);
+    const previewFill = new THREE.DirectionalLight(0xc8ddff, 1.6);
+    previewFill.position.set(4, 4, 2);
+    previewFill.target.position.set(0, 1.1, 0);
+    this.group.add(previewAmbient, previewKey, previewKey.target, previewFill, previewFill.target);
+
+    const stone = new THREE.MeshStandardMaterial({ color: 0x39362f, roughness: 0.72, metalness: 0.24 });
+    const stone2 = new THREE.MeshStandardMaterial({ color: 0x242321, roughness: 0.48, metalness: 0.42 });
+    const p0 = new THREE.Mesh(new THREE.CylinderGeometry(2.55, 2.82, 0.34, 64), stone2);
+    p0.position.y = 0.17; p0.receiveShadow = true; p0.castShadow = true;
+    const p1 = new THREE.Mesh(new THREE.CylinderGeometry(2.22, 2.48, 0.24, 64), stone);
+    p1.position.y = 0.46; p1.receiveShadow = true; p1.castShadow = true;
+    const p2 = new THREE.Mesh(new THREE.CylinderGeometry(1.82, 2.08, 0.22, 64), stone2);
+    p2.position.y = 0.69; p2.receiveShadow = true; p2.castShadow = true;
+    const runeBand = new THREE.Mesh(new THREE.RingGeometry(1.54, 1.59, 80), new THREE.MeshBasicMaterial({ color: 0x55c9c6, transparent: true, opacity: 0.55, side: THREE.DoubleSide }));
+    runeBand.rotation.x = -Math.PI / 2; runeBand.position.y = 0.806;
+    this.runeGroup = new THREE.Group();
+    const runeGeo = new THREE.OctahedronGeometry(0.075, 0);
+    const runeMat = new THREE.MeshBasicMaterial({ color: 0x7ee9e3 });
+    for (let i = 0; i < 12; i++) {
+      const a = i / 12 * Math.PI * 2;
+      const rune = new THREE.Mesh(runeGeo, runeMat);
+      rune.position.set(Math.cos(a) * 1.66, 0.83, Math.sin(a) * 1.66);
+      rune.rotation.set(Math.PI / 4, a, Math.PI / 4);
+      this.runeGroup.add(rune);
+    }
     const l1 = lanternPost(), l2 = lanternPost();
     l1.position.set(-2.7, 0.35, 1.5); l1.rotation.y = 2.4;
     l2.position.set(2.7, 0.35, -1.3); l2.rotation.y = -1.2;
-    this.group.add(p1, p2, ring, ring2, l1, l2);
-    this.ring = ring;
-
-    // biển mây quanh đài
-    const geo = cloudPuff();
-    const inst = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.9 }), 26);
-    for (let i = 0; i < 26; i++) {
-      const a = Math.random() * Math.PI * 2, r = 14 + Math.random() * 36;
-      const s = 3 + Math.random() * 7;
-      inst.setMatrixAt(i, new THREE.Matrix4().compose(
-        new THREE.Vector3(Math.cos(a) * r, -5 + Math.random() * 10, Math.sin(a) * r),
-        new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.random() * Math.PI, 0)),
-        new THREE.Vector3(s, s, s)
-      ));
-    }
-    this.clouds = inst;
-    this.group.add(inst);
+    this.group.add(p0, p1, p2, runeBand, this.runeGroup, l1, l2);
   }
 
   setLook(look) {
@@ -79,24 +83,44 @@ export class PreviewStage {
         });
       }
     }
-    const gltf = look?.gender === 'female'
-      ? (this.glbs?.hero_female || this.glbs?.CesiumMan || this.glbs?.Soldier)
-      : (this.glbs?.hero_male || this.glbs?.Soldier || this.glbs?.CesiumMan);
+    const modelKey = look?.gender === 'female' ? 'nu' : 'nam';
+    const isFemale = modelKey === 'nu';
+    let gltf = this.glbs?.[modelKey]
+      || (modelKey === 'nu' ? this.glbs?.hero_female : this.glbs?.hero_male)
+      || (isFemale ? null : this.glbs?.Soldier || this.glbs?.CesiumMan);
+
+    // Load the 85 MB female model only after the player chooses female.
+    if (!this.glbs?.[modelKey] && !this.pendingModels.has(modelKey)) {
+      this.pendingModels.add(modelKey);
+      this.onModelLoading?.({ active: true, gender: look?.gender, ratio: 0 });
+      assets.load(modelKey, progress => {
+        if (this.lastLook.gender === look?.gender) this.onModelLoading?.({ active: true, gender: look?.gender, ...progress });
+      }).then(loaded => {
+        if (loaded) this.glbs[modelKey] = loaded;
+        if (this.lastLook.gender === look?.gender && loaded) this.setLook(this.lastLook);
+      }).finally(() => {
+        this.pendingModels.delete(modelKey);
+        if (this.lastLook.gender === look?.gender) this.onModelLoading?.({ active: false, gender: look?.gender, ratio: 1 });
+      });
+    }
 
     if (gltf) {
       const view = new GltfView(gltf, {
         height: look?.gender === 'female' ? 1.66 : 1.75,
         yawFix: gltf === this.glbs?.Soldier ? Math.PI : 0,
-        animMap: gltf === this.glbs?.CesiumMan ? { '': 'idle' } : null,
+        animMap: gltf === this.glbs?.nam || gltf === this.glbs?.nu ? { idle: 'idle', run: 'run', walk: 'walk' }
+          : gltf === this.glbs?.CesiumMan ? { '': 'idle' } : null,
+        // Keep the GLB's own PBR materials; tinting every mesh destroys its authored colors.
         robeColor: look?.robeColor,
         trimColor: look?.trimColor,
-        weapon: look?.weapon
+        weapon: look?.weapon,
+        emissiveBoost: 0.12
       });
       this.model = { group: view.group, view };
     } else {
       this.model = buildHumanoid({ ...look, scale: 1 });
     }
-    this.model.group.position.y = 0.72;
+    this.model.group.position.y = 0.81;
     this.model.view.play('idle', 0.01);
     this.group.add(this.model.group);
     return this.model;
@@ -107,6 +131,12 @@ export class PreviewStage {
   setMode(mode) {
     this.mode = mode;
     this.distT = mode === 'menu' ? 7 : 3.9;
+    if (mode === 'creation') {
+      engine.setSky('#a9d5f3', '#f5fbff', 0xd7e9f3, 0.0008);
+      engine.dayTime = 0.24;
+    } else if (mode === 'menu') {
+      engine.setSky(this.baseSky.top, this.baseSky.bottom, this.baseSky.fog);
+    }
   }
 
   _bindDrag() {
@@ -126,14 +156,11 @@ export class PreviewStage {
 
   update(dt, time) {
     this.dist += (this.distT - this.dist) * Math.min(1, dt * 4);
-    if (!this.dragging) this.angle += dt * (this.mode === 'menu' ? 0.2 : 0.1);
     const h = this.mode === 'menu' ? 2.4 : 1.75;
     const d = this.dist;
     const cam = engine.camera;
     cam.position.set(Math.sin(this.angle) * d, h + this.pitch * 1.8, Math.cos(this.angle) * d);
     cam.lookAt(0, 1.45, 0);
-    this.ring.rotation.z = time * 0.5;
-    if (this.clouds) this.clouds.rotation.y += dt * 0.008;
     this.model?.view.update(dt);
   }
 

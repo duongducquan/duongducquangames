@@ -18,7 +18,7 @@ export function renderInteractiveMap(container, game, onClose) {
 
   container.innerHTML = `
     <span class="close-x" id="map-close">✕</span>
-    <h3>BẢN ĐỒ THẾ GIỚI &amp; ĐẢO HIỆN TẠI</h3>
+    <h3>BẢN ĐỒ THẾ GIỚI TU TIÊN 6D · 8 ĐẢO</h3>
     <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-bottom:10px;font-size:12px">
       <button class="btn small" id="mp-zin">🔍+</button>
       <button class="btn small" id="mp-zout">🔍-</button>
@@ -39,11 +39,11 @@ export function renderInteractiveMap(container, game, onClose) {
         const here = isl.key === game.world.currentKey;
         const visited = game.stats.islands.includes(isl.key);
         return `
-          <div class="isle-card ${here ? 'here' : ''} ${locked ? 'locked' : ''}" data-isle="${isl.key}" style="width:138px;padding:8px">
+          <button type="button" class="isle-card ${here ? 'here' : ''} ${locked ? 'locked' : ''}" data-isle="${isl.key}" aria-label="${locked ? `Chưa mở ${isl.name}` : here ? `${isl.name}, đang ở đây` : `Dịch chuyển tới ${isl.name}`}" style="width:138px;padding:8px">
             <div class="ic" style="font-size:22px">${isl.icon}</div>
             <div class="nm" style="font-size:12px">${isl.name}</div>
-            <div class="lv">Lv ${isl.lvRange} · ${locked ? `Cần ${REALMS[isl.req].name}` : visited ? 'Đã khám phá' : 'Chưa tới'}</div>
-          </div>`;
+            <div class="lv">Lv ${isl.lvRange} · ${locked ? `Cần ${REALMS[isl.req].name}` : here ? 'Đang ở đây' : visited ? 'Đã khám phá · Dịch chuyển' : 'Chạm để dịch chuyển'}</div>
+          </button>`;
       }).join('')}
     </div>`;
 
@@ -71,7 +71,7 @@ export function renderInteractiveMap(container, game, onClose) {
 
     // Portals
     for (const pt of game.world.portals || []) {
-      if (pt.from !== game.world.currentKey) continue;
+      if (pt.islandKey !== game.world.currentKey) continue;
       const px = pt.pos.x - cx, pz = pt.pos.z - cz;
       ctx.fillStyle = '#2ec4b6';
       ctx.beginPath(); ctx.arc(px, pz, 5 / zoom, 0, Math.PI * 2); ctx.fill();

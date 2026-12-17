@@ -10,33 +10,37 @@ import {
 export const ISLANDS = [
   {
     key: 'tantu', name: 'Đảo Tân Thủ', icon: '🌿', lvRange: '1-3', req: 0,
-    radius: 140, heightScale: 26, seed: 11, y: 0,
+    // đại đảo ~1000 hecta (bán kính 1800 ≈ 10.2 km²)
+    radius: 1800, heightScale: 42, seed: 11, y: 0,
     palette: { low: 0x5e8c4a, mid: 0x74a35a, high: 0xb0a888, cliff: 0x7a7468 },
-    sky: { top: '#7fb4e0', bottom: '#e8f4ee', fog: 0xcfe3d8, fogD: 0.0026, sun: 0xfff2d8, hemiSky: 0xcfe8ff },
-    trees: [['bamboo', 70], ['pine', 40], ['willow', 18], ['peach', 20]], rockCount: 40,
+    sky: { top: '#7fb4e0', bottom: '#e8f4ee', fog: 0xcfe3d8, fogD: 0.0009, sun: 0xfff2d8, hemiSky: 0xcfe8ff },
+    trees: [['bamboo', 2400], ['pine', 1300], ['willow', 550], ['peach', 750]], rockCount: 700,
     water: { y: -1.2, color: 0x3f7fbf, opacity: 0.65 },
     structures: [
-      { t: 'pagoda', x: 0, z: -30, a: { levels: 2, wallColor: 0xc9b490, roofColor: 0x4a5a6a, trimColor: 0xd8b04a, scale: 1.3 } },
-      { t: 'gate', x: 0, z: 10, ry: 0, a: {} },
-      { t: 'house', x: -18, z: -14, a: {} },
-      { t: 'house', x: 20, z: -18, a: { w: 3.4 } },
-      { t: 'house', x: 26, z: 8, a: {} },
-      { t: 'house', x: -26, z: 6, a: { wall: 0xb8a488 } },
-      { t: 'lanternPost', x: -8, z: 2, a: {} },
-      { t: 'lanternPost', x: 8, z: 2, a: {} },
-      { t: 'brazier', x: 0, z: -18, a: {} }
+      { t: 'pagoda', x: 0, z: -150, a: { levels: 3, wallColor: 0xc9b490, roofColor: 0x4a5a6a, trimColor: 0xd8b04a, scale: 2.4 } },
+      { t: 'gate', x: 0, z: -60, ry: 0, a: { scale: 1.8 } },
+      { t: 'house', x: -90, z: -70, a: { w: 4.2 } },
+      { t: 'house', x: 100, z: -90, a: { w: 4.6 } },
+      { t: 'house', x: 130, z: 40, a: { w: 3.8 } },
+      { t: 'house', x: -130, z: 30, a: { wall: 0xb8a488, w: 4 } },
+      { t: 'lanternPost', x: -40, z: 10, a: {} },
+      { t: 'lanternPost', x: 40, z: 10, a: {} },
+      { t: 'lanternPost', x: -18, z: 34, a: {} },
+      { t: 'brazier', x: 0, z: -90, a: {} },
+      { t: 'statue', x: -60, z: -40, a: { scale: 2 } },
+      { t: 'statue', x: 60, z: -40, a: { scale: 2 } }
     ],
     npcs: [
-      { id: 'thon_truong', name: 'Thôn Trưởng Trần', role: 'quest', x: 4, z: -24, look: { hair: 'bun', robeColor: 0x8a6a4a, weapon: 'none' } },
-      { id: 'mo_tieu_thu', name: 'Mạc Tiểu Thư', role: 'shop', x: -12, z: 2, look: { gender: 'female', hair: 'long', robeColor: 0xc06a7a, weapon: 'fan' } },
-      { id: 'lao_tieu', name: 'Lão Tiều Phu', role: 'quest', x: 30, z: 30, look: { hair: 'short', robeColor: 0x6a6a52, weapon: 'none' } }
+      { id: 'thon_truong', name: 'Thôn Trưởng Trần', role: 'quest', x: 16, z: -96, look: { hair: 'bun', robeColor: 0x8a6a4a, weapon: 'none' } },
+      { id: 'mo_tieu_thu', name: 'Mạc Tiểu Thư', role: 'shop', x: -48, z: 8, look: { gender: 'female', hair: 'long', robeColor: 0xc06a7a, weapon: 'fan' } },
+      { id: 'lao_tieu', name: 'Lão Tiều Phu', role: 'quest', x: 120, z: 120, look: { hair: 'short', robeColor: 0x6a6a52, weapon: 'none' } }
     ],
     enemies: [
-      { type: 'so_dao', count: 6, x: -45, z: 40, r: 28 },
-      { type: 'hoang_lang', count: 5, x: 48, z: -38, r: 30 }
+      { type: 'so_dao', count: 14, x: -220, z: 200, r: 110 },
+      { type: 'hoang_lang', count: 12, x: 240, z: -190, r: 120 }
     ],
-    gather: [{ item: 'linh_thao', kind: 'herb', color: 0x7fe0a0, count: 10 }, { item: 'thiet_khoang', kind: 'ore', color: 0x98a8b8, count: 6 }],
-    chests: [{ x: -60, z: -55, itemId: 'hoi_nguyen_dan_x3' }]
+    gather: [{ item: 'linh_thao', kind: 'herb', color: 0x7fe0a0, count: 40 }, { item: 'thiet_khoang', kind: 'ore', color: 0x98a8b8, count: 24 }],
+    chests: [{ x: -300, z: -275, itemId: 'hoi_nguyen_dan_x3' }]
   },
   {
     key: 'thanhvan', name: 'Đảo Thanh Vân', icon: '⛰️', lvRange: '4-8', req: 0,
@@ -254,7 +258,7 @@ export class World {
   }
 
   build(scene) {
-    const ringR = 900;
+    const ringR = 3200; // đủ xa để đảo lớn (bán kính 1800) không chạm đảo láng giềng
     // gán tâm trước cho tất cả đảo — cổng cần center của đảo láng giềng
     ISLANDS.forEach((def, i) => {
       const ang = (i / ISLANDS.length) * Math.PI * 2;
@@ -263,6 +267,9 @@ export class World {
     });
     ISLANDS.forEach((def) => {
       const island = makeIsland(def);
+      // Terrain and scenery are authored in island-local coordinates.
+      // Place the complete island group at its world-space center.
+      island.group.position.copy(def.center);
       this.islands.set(def.key, island);
       scene.add(island.group);
       this._scatterProps(island, def);
@@ -342,10 +349,11 @@ export class World {
       island.group.add(inst);
     };
     if (!barren) {
-      scatter(grassBlade(), 350, 0.4, 0.9);
-      scatter(flowerPatch(), 90, 0.5, 0.7);
+      const veg = Math.max(1, Math.round(def.radius / 165)); // cỏ hoa tỉ lệ theo diện tích đảo
+      scatter(grassBlade(), 350 * veg, 0.4, 0.9);
+      scatter(flowerPatch(), 90 * veg, 0.5, 0.7);
     }
-    scatter(reedClump(), 40, -0.8, 0.9); // lau sậy cả ven biển
+    scatter(reedClump(), 40 * Math.max(1, Math.round(def.radius / 165)), -0.8, 0.9); // lau sậy cả ven biển
   }
 
   _nearStructure(def, x, z, d) {
@@ -381,6 +389,7 @@ export class World {
       if (st.ry !== undefined) mesh.rotation.y = st.ry;
       else mesh.lookAt(0, mesh.position.y, 0);
       island.group.add(mesh);
+      mesh.traverse(o => { o.frustumCulled = false; }); // bounds group tính lệch khi island xa gốc toạ độ
       if (mesh.userData.fire) island.fires = island.fires || [], island.fires.push(mesh.userData.fire);
     }
     for (const c of def.chests || []) {
@@ -445,7 +454,7 @@ export class World {
   }
 
   _makeMotes(island, def) {
-    const n = 100;
+    const n = Math.max(100, Math.min(420, Math.round(def.radius / 4)));
     const geo = new THREE.BufferGeometry();
     const pos = new Float32Array(n * 3);
     const rng = makeRng(def.seed + 999);
@@ -468,15 +477,17 @@ export class World {
   _makeCloudSea(scene) {
     const group = new THREE.Group();
     const geo = cloudPuff();
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.92 });
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.55, depthWrite: false });
     const rng = makeRng(4242);
-    const count = 240;
+    const count = 200;
     const inst = new THREE.InstancedMesh(geo, mat, count);
     for (let i = 0; i < count; i++) {
-      const a = rng() * Math.PI * 2, r = 120 + rng() * 1500;
-      const s = 4 + rng() * 10;
+      // mây chỉ ở RÌA NGOÀI (ngoài vòng đảo 900) và tụt sâu xuống dưới chân đảo —
+      // không còn cụm mây nào bay cắt ngang người chơi che mất nhân vật
+      const a = rng() * Math.PI * 2, r = 1150 + rng() * 2600;
+      const s = 6 + rng() * 14;
       inst.setMatrixAt(i, new THREE.Matrix4().compose(
-        new THREE.Vector3(Math.cos(a) * r, -16 + rng() * 8, Math.sin(a) * r),
+        new THREE.Vector3(Math.cos(a) * r, -55 + rng() * 14, Math.sin(a) * r),
         new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rng() * Math.PI, 0)),
         new THREE.Vector3(s, s, s)
       ));
@@ -566,7 +577,7 @@ export class World {
     const cx = island.def.center.x, cy = island.def.center.y, cz = island.def.center.z;
     const dx = pos.x - cx, dz = pos.z - cz;
     const d2 = dx * dx + dz * dz;
-    const max = island.def.radius * 1.06;
+    const max = island.def.radius * 0.96;
     if (d2 > max * max) {
       const d = Math.sqrt(d2);
       pos.x = cx + dx / d * max;

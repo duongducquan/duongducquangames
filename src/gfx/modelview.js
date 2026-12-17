@@ -48,7 +48,7 @@ function attachXianxiaWeapon(hand, weapon, trimColor = 0xd8b04a) {
   const wg = new THREE.Group();
   const trimMat = new THREE.MeshStandardMaterial({ color: trimColor, metalness: 0.7, roughness: 0.25 });
   const bladeMat = new THREE.MeshStandardMaterial({
-    color: 0xddeeff, emissive: 0x3b7fbf, emissiveIntensity: 0.55, metalness: 0.85, roughness: 0.15
+    color: 0xeef4ff, emissive: 0x6fb0e8, emissiveIntensity: 0.85, metalness: 0.9, roughness: 0.12
   });
   if (weapon === 'staff') {
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 120, 8), trimMat);
@@ -61,13 +61,19 @@ function attachXianxiaWeapon(hand, weapon, trimColor = 0xd8b04a) {
     const guard = new THREE.Mesh(new THREE.BoxGeometry(14, 3, 3), trimMat);
     const blade = new THREE.Mesh(new THREE.BoxGeometry(3.5, 1.4, 92), bladeMat);
     blade.position.z = 48;
-    wg.add(guard, blade);
+    // hào quang mỏng bọc lưỡi kiếm để kiếm hiện rõ trên nền tối
+    const glow = new THREE.Mesh(
+      new THREE.BoxGeometry(4.6, 2.4, 88),
+      new THREE.MeshBasicMaterial({ color: 0x8fd0ff, transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    glow.position.z = 47;
+    wg.add(guard, blade, glow);
   }
   hand.add(wg);
 }
 
 export class GltfView {
-  constructor(gltf, { height = 1.75, yawFix = 0, animMap = null, robeColor = null, trimColor = null, weapon = null } = {}) {
+  constructor(gltf, { height = 1.75, yawFix = 0, animMap = null, robeColor = null, trimColor = null, weapon = null, emissiveBoost = 0 } = {}) {
     this.group = new THREE.Group();
     // Dùng SkeletonUtils.clone để nhiều nhân vật dùng chung 1 file GLB không bị ghi đè lên nhau
     this.inner = SkeletonUtils.clone(gltf.scene);
@@ -101,9 +107,18 @@ export class GltfView {
     this.inner.traverse((o) => {
       if (o.isMesh) {
         o.castShadow = true;
-        if (tint && o.material) {
-          o.material = o.material.clone();
-          if (o.material.color) o.material.color.lerp(tint, 0.52);
+        if ((tint || emissiveBoost > 0) && o.material) {
+          const tuneMaterial = source => {
+            const material = source.clone();
+            if (tint && material.color) material.color.lerp(tint, 0.42);
+            if (emissiveBoost > 0 && material.emissive) {
+              const baseColor = material.color || new THREE.Color(0xffffff);
+              material.emissive.copy(baseColor).multiplyScalar(0.16);
+              material.emissiveIntensity = emissiveBoost;
+            }
+            return material;
+          };
+          o.material = Array.isArray(o.material) ? o.material.map(tuneMaterial) : tuneMaterial(o.material);
         }
       }
     });

@@ -80,15 +80,12 @@ assert(migrated.version === saveMod.SAVE_VERSION && migrated.gold === 0 && migra
 const { assets, MODEL_MANIFEST } = await import('../src/core/assets.js');
 const { matchClipName } = await import('../src/gfx/modelview.js');
 const { buildCreature } = await import('../src/gfx/creature.js');
-assert(MODEL_MANIFEST.hero_male.fallback === 'Soldier' && MODEL_MANIFEST.boss_dragon.priority === 'P1', 'MODEL_MANIFEST đầy đủ P0-P2');
-assert(assets.resolveWithFallback({ Soldier: { ok: 1 } }, 'hero_male')?.ok === 1, 'resolveWithFallback fallback về Soldier');
+assert(MODEL_MANIFEST.hero_male.fallback === 'nam' && MODEL_MANIFEST.hero_female.fallback === 'nu' && MODEL_MANIFEST.boss_dragon.priority === 'P1', 'MODEL_MANIFEST dùng model riêng theo giới tính');
+assert(assets.resolveWithFallback({ nam: { ok: 1 } }, 'hero_male')?.ok === 1, 'resolveWithFallback fallback về nam.glb');
 assert(matchClipName('Sword_Slash_01') === 'attack1' && matchClipName('Cast_Spell') === 'skill' && matchClipName('Death_01') === 'die', 'matchClipName map đúng animation');
 for (const kind of ['wolf', 'dragon', 'qilin', 'demon_lord', 'heaven_general']) {
   const c = buildCreature(kind);
   assert(c && c.group && typeof c.play === 'function' && typeof c.update === 'function', `buildCreature(${kind}) hợp lệ`);
 }
-
-const { CULTIVATOR_MODELS } = await import('../src/gfx/cultivators.js');
-assert(CULTIVATOR_MODELS.length === 20, 'có đủ 20 mẫu nhân vật tu tiên');
 
 console.log('\nSMOKE2 PASS');

@@ -18,20 +18,22 @@ export class Player extends Entity {
     super();
     this.game = game;
     this.look = look;
-    const humanGltf = look?.gender === 'female'
-      ? (game.glbs?.hero_female || game.glbs?.CesiumMan || game.glbs?.Soldier)
-      : (game.glbs?.hero_male || game.glbs?.Soldier || game.glbs?.CesiumMan);
+    const female = look?.gender === 'female';
+    const humanGltf = (female ? game.glbs?.nu || game.glbs?.hero_female : game.glbs?.nam || game.glbs?.hero_male)
+      || game.glbs?.Soldier || game.glbs?.CesiumMan;
     if (humanGltf) {
       this.view = new GltfView(humanGltf, {
         height: look?.gender === 'female' ? 1.66 : 1.75,
         yawFix: humanGltf === game.glbs?.Soldier ? Math.PI : 0,
-        animMap: humanGltf === game.glbs?.CesiumMan ? { '': 'walk' } : null,
+        animMap: humanGltf === game.glbs?.nam || humanGltf === game.glbs?.nu ? { idle: 'idle', run: 'run', walk: 'walk' }
+          : humanGltf === game.glbs?.CesiumMan ? { '': 'walk' } : null,
+        // Keep the GLB's authored PBR material colors.
         robeColor: look?.robeColor,
         trimColor: look?.trimColor,
         weapon: look?.weapon || 'sword'
       });
     } else {
-      this.view = buildHumanoid({ ...look, scale: 1 });
+      this.view = buildHumanoid({ ...look, scale: 1 }).view;
     }
     game.scene.add(this.view.group);
 
@@ -53,7 +55,6 @@ export class Player extends Entity {
     this.meditating = false;
     this.dead = false;
     this.deathTimer = 0;
-    this.wpos = saved?.pos ? new THREE.Vector3(...saved.pos) : new THREE.Vector3(0, 5, 40);
     this.islandKey = saved?.island || 'tantu';
 
     // ngự kiếm: lưỡi kiếm dưới chân khi bay

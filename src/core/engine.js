@@ -173,7 +173,7 @@ class Engine {
         this.updateDayNight(dt);
         for (const cb of this.ticks) cb(dt);
       } catch (err) {
-        console.error('Tick error:', err);
+        console.error('Tick error:', err?.stack || err);
       }
       if (this.bloomPass?.enabled) this.composer.render();
       else this.renderer.render(this.scene, this.camera);

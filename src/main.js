@@ -51,7 +51,7 @@ const game = {
 };
 
 // nạp model GLB (Soldier/Fox/CesiumMan từ three.js examples + Khronos, CC0)
-assets.loadReady(['Soldier', 'Fox', 'CesiumMan']).then(r => {
+assets.loadReady(['Soldier', 'Fox', 'CesiumMan', 'nam']).then(r => {
   game.glbs = r;
   if (typeof stage !== 'undefined') stage.setGlbs(r);
 });
@@ -496,7 +496,10 @@ addEventListener('mousedown', e => {
 });
 
 // ---------- các màn hình ----------
-function startGame(look, name, saved) {
+async function startGame(look, name, saved) {
+  const chosenLook = saved?.look || look;
+  const modelKey = chosenLook?.gender === 'female' ? 'nu' : 'nam';
+  if (!game.glbs[modelKey]) game.glbs[modelKey] = await assets.load(modelKey);
   menu.hide();
   loginFlow.hide();
   creation.hide();
@@ -513,18 +516,28 @@ function startGame(look, name, saved) {
   if (saved?.petState) game.pet = new Pet(game, saved.petState);
   if (!saved) {
     const isl = world.islands.get('tantu');
-    const px = isl.def.center.x, pz = isl.def.center.z + 38;
+    const px = isl.def.center.x, pz = isl.def.center.z - 20; // trước cổng, nhìn qua hồ thấy chùa (đồi z0 chắn sau lưng)
     game.player.pos.set(px, world.heightAt(px, pz) + 1.5, pz);
     game.player.islandKey = 'tantu';
   } else {
     game.player.islandKey = saved.island || 'tantu';
+    // save cũ có thể mang toạ độ của thế giới trước đây — chỉ nhận pos nằm trong đảo hiện tại
+    const isl = world.islands.get(game.player.islandKey);
+    const c = isl.def.center;
+    const sp = saved.pos;
+    if (sp && Math.hypot(sp[0] - c.x, sp[2] - c.z) <= isl.def.radius * 1.05) {
+      game.player.pos.set(sp[0], sp[1], sp[2]);
+    } else {
+      game.player.pos.set(c.x, 0, c.z + 38);
+      game.player.pos.y = world.heightAt(c.x, c.z + 38) + 1.5;
+    }
   }
   game.hud = new HUD();
   game.hud.build(game);
   game.tutorial = new TutorialOverlay();
   game.tutorial.show(false);
   switchTo(game.player.islandKey);
-  game.cameraYaw = Math.PI;
+  game.cameraYaw = 0; // nhìn về phía làng/pagoda
   game.camPitch = 0.35;
   game.camSnap = true;
   game.state = 'playing';
@@ -555,4 +568,13 @@ const menu = new MenuScreen(
 );
 menu.show();
 
+// dev: ?auto — vào thẳng thế giới từ save hiện có (kiểm thử headless)
+if (new URLSearchParams(location.search).has('auto')) {
+  (async () => {
+    const s = await loadGameAsync() || loadGame();
+    if (s) { menu.hide(); startGame(null, null, s); }
+  })();
+}
+
 engine.start();
+

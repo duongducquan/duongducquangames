@@ -234,7 +234,6 @@ export class NatureSystem {
     const defs = world.islands;
     for (const [key, island] of defs) {
       const def = island.def;
-      const c = def.center;
       // thác nước đặt cạnh vách đảo
       const wRng = makeRng(def.seed * 51 + 3);
       const wa = wRng() * Math.PI * 2;
@@ -243,13 +242,14 @@ export class NatureSystem {
       const wh = island.heightAt(wx, wz);
       const isHot = def.key === 'hoadiem';
       const isIce = def.key === 'bangphach';
+      const wScale = Math.min(2.2, def.radius / 140); // đảo lớn có thác lớn
       const wf = waterfallMesh({
-        width: 7 + wRng() * 4, height: 10 + wRng() * 8,
+        width: (7 + wRng() * 4) * wScale, height: (10 + wRng() * 8) * wScale,
         colorA: isHot ? 0xffb070 : isIce ? 0xcfeaff : 0xbfe8ff,
         colorB: isHot ? 0xfff0c0 : 0xffffff
       });
       wf.position.set(wx, Math.max(wh - 4, def.water?.y ?? 0) , wz);
-      wf.lookAt(c.x, wf.position.y, c.z);
+      wf.lookAt(0, wf.position.y, 0);
       island.group.add(wf);
       this.groups.push({ obj: wf, island: key });
 
@@ -260,16 +260,16 @@ export class NatureSystem {
         count: 6 + Math.floor(wRng() * 5), speed: 0.3 + wRng() * 0.2,
         scale: 3.2, glb, color: def.key === 'mavuc' ? 0x8a6aa8 : 0xffffff
       });
-      flock.position.set(c.x, c.y + island.heightAt(0, 0), c.z);
+      flock.position.set(0, island.heightAt(0, 0), 0);
       island.group.add(flock);
       this.groups.push({ obj: flock, island: key, flock: true });
 
       // bươm bướm quanh khu trung tâm (đảo bình thường)
       if (!isHot) {
         const bf = butterflySwarm(new THREE.Vector3(0, 0, 0), {
-          count: 8, range: 20, color: def.key === 'mavuc' ? 0xc08aff : 0xffd0e8
+          count: 8, range: Math.min(60, def.radius * 0.12), color: def.key === 'mavuc' ? 0xc08aff : 0xffd0e8
         });
-        bf.position.set(c.x, c.y + island.heightAt(0, 0) + 1, c.z);
+        bf.position.set(0, island.heightAt(0, 0) + 1, 0);
         island.group.add(bf);
         this.groups.push({ obj: bf, island: key });
       }

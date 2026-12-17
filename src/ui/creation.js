@@ -24,15 +24,12 @@ export class CreationScreen {
     this.el.innerHTML = `
       <div class="creation-col">
         <h2>20 MẪU TU TIÊN</h2>
-        <div id="preset-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px;max-height:52vh;overflow-y:auto;padding-right:4px">
+        <div id="preset-grid">
           ${CULTIVATOR_MODELS.map((m, i) => `
-            <div class="opt ${i === 0 ? 'sel' : ''}" data-preset="${m.id}" style="padding:7px 8px;display:flex;align-items:center;gap:6px">
-              <span style="width:12px;height:12px;border-radius:50%;background:${hex(m.robeColor)};border:1px solid ${hex(m.trimColor)};flex-shrink:0"></span>
-              <div style="overflow:hidden">
-                <div style="font-size:12px;color:var(--gold);white-space:nowrap;text-overflow:ellipsis;overflow:hidden">${m.name}</div>
-                <div style="font-size:10px;color:#9b8d6f;white-space:nowrap;text-overflow:ellipsis;overflow:hidden">${m.title}</div>
-              </div>
-            </div>`).join('')}
+            <button type="button" class="preset-card ${i === 0 ? 'sel' : ''}" data-preset="${m.id}" style="--preset-color:${hex(m.robeColor)};--preset-trim:${hex(m.trimColor)}">
+              <span class="preset-orb"></span>
+              <span class="preset-copy"><b>${m.name}</b><small>${m.title}</small></span>
+            </button>`).join('')}
         </div>
         <div id="creation-stats"></div>
         <div class="creation-hint">Kéo chuột trên nền để xoay nhân vật 360°</div>
@@ -61,32 +58,46 @@ export class CreationScreen {
       </div>`;
     document.body.appendChild(this.el);
 
+    this.loadingEl = document.createElement('div');
+    this.loadingEl.id = 'model-loading';
+    this.loadingEl.className = 'hidden';
+    this.loadingEl.innerHTML = '<b>Đang tải tiên tử...</b><div class="model-loading-track"><span></span></div><small>Đang chuẩn bị mô hình 3D</small>';
+    this.el.appendChild(this.loadingEl);
+    this.stage.onModelLoading = ({ active, gender, ratio }) => {
+      this.loadingEl.classList.toggle('hidden', !active);
+      if (!active) return;
+      const percent = Number.isFinite(ratio) ? Math.max(0, Math.min(1, ratio)) * 100 : null;
+      this.loadingEl.querySelector('b').textContent = gender === 'female' ? 'Đang tải tiên tử...' : 'Đang tải tu sĩ...';
+      this.loadingEl.querySelector('small').textContent = percent === null
+        ? 'Đang chuẩn bị mô hình 3D...' : percent >= 100
+          ? 'Đang dựng mô hình 3D...' : `Đang tải mô hình 3D · ${Math.round(percent)}%`;
+      this.loadingEl.querySelector('.model-loading-track span').style.width = percent === null ? '32%' : `${percent}%`;
+    };
+
     this.nameInput = this.el.querySelector('#creation-name');
-    this.nameInput.value = CULTIVATOR_MODELS[0].name;
+    const firstPreset = CULTIVATOR_MODELS[0];
+    this.nameInput.value = firstPreset.name;
     this.look = {
-      gender: CULTIVATOR_MODELS[0].gender,
-      hair: CULTIVATOR_MODELS[0].hair,
-      hairColor: CULTIVATOR_MODELS[0].hairColor,
-      robeColor: CULTIVATOR_MODELS[0].robeColor,
-      trimColor: CULTIVATOR_MODELS[0].trimColor,
-      eyeColor: CULTIVATOR_MODELS[0].eyeColor,
-      weapon: CULTIVATOR_MODELS[0].weapon
+      gender: firstPreset.gender, hair: firstPreset.hair, hairColor: firstPreset.hairColor,
+      robeColor: firstPreset.robeColor, trimColor: firstPreset.trimColor,
+      eyeColor: firstPreset.eyeColor, weapon: firstPreset.weapon
     };
     this.stage.setLook(this.look);
 
-    this.el.querySelectorAll('[data-preset]').forEach(el => {
-      el.addEventListener('click', () => {
-        const m = CULTIVATOR_MODELS.find(x => x.id === el.dataset.preset);
-        if (!m) return;
-        this.el.querySelectorAll('[data-preset]').forEach(x => x.classList.remove('sel'));
-        el.classList.add('sel');
+    this.el.querySelectorAll('[data-preset]').forEach(card => {
+      card.addEventListener('click', () => {
+        const preset = CULTIVATOR_MODELS.find(item => item.id === card.dataset.preset);
+        if (!preset) return;
+        this.el.querySelectorAll('[data-preset]').forEach(item => item.classList.toggle('sel', item === card));
         this.look = {
-          gender: m.gender, hair: m.hair, hairColor: m.hairColor,
-          robeColor: m.robeColor, trimColor: m.trimColor, eyeColor: m.eyeColor, weapon: m.weapon
+          ...this.look, gender: preset.gender, hair: preset.hair, hairColor: preset.hairColor,
+          robeColor: preset.robeColor, trimColor: preset.trimColor,
+          eyeColor: preset.eyeColor, weapon: preset.weapon
         };
-        this.nameInput.value = m.name;
-        const mv = this.stage.setLook(this.look);
-        mv.view.play('victory', 0.12);
+        this.nameInput.value = preset.name;
+        this._syncOptions();
+        const model = this.stage.setLook(this.look);
+        model.view.play('victory', 0.12);
         sfx('quest');
         this._refreshStats();
       });
@@ -105,6 +116,7 @@ export class CreationScreen {
           const raw = el.dataset.v;
           const num = Number(raw);
           this.look[k] = Number.isFinite(num) && /^\d+$/.test(raw) ? num : raw;
+          this.el.querySelectorAll('[data-preset]').forEach(item => item.classList.remove('sel'));
           const mv = this.stage.setLook(this.look);
           if (k === 'weapon') mv.view.play('attack1', 0.1);
           else if (k === 'gender') mv.view.play('victory', 0.1);
@@ -133,6 +145,14 @@ export class CreationScreen {
       Công kích: <b>${s.atk} (+6 Thiết Kiếm)</b> · Phòng thủ: <b>${s.def}</b><br>
       Tốc độ: <b>${s.speed}</b> · Linh thạch: <b>30</b><br>
       Túi khởi đầu: Hồi Nguyên Đan ×3, Phá Cảnh Đan ×1`;
+  }
+
+  _syncOptions() {
+    this.el.querySelectorAll('.opt-row').forEach(row => {
+      row.querySelectorAll('.opt, .swatch').forEach(option => {
+        option.classList.toggle('sel', String(this.look[row.dataset.k]) === option.dataset.v);
+      });
+    });
   }
 
   show() {

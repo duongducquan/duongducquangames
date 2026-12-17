@@ -5,6 +5,7 @@ import { QUESTS, questProgress } from '../systems/quests.js';
 import { REALMS, xpNeed, realmLabel, canBreakthrough, breakthroughPill } from '../systems/cultivation.js';
 import { ISLANDS, ISLAND_INDEX } from '../world/world.js';
 import { input } from '../core/input.js';
+import { isTouchDevice } from '../core/device.js';
 import { setVolume, sfx } from '../core/audio.js';
 import { DAILY_TASKS, CHECKIN_REWARDS, ACHIEVEMENTS, libraryRows, checkinInfo, claimDaily, claimCheckin } from '../systems/progress.js';
 import { RECIPES, canCraft, craft } from '../systems/crafting.js';
@@ -14,7 +15,7 @@ import { PET_SPECIES } from '../entities/pet.js';
 import { getTimePhase, weatherIcon, weather } from '../world/weather.js';
 
 const $ = sel => document.querySelector(sel);
-const isTouch = () => matchMedia('(pointer: coarse)').matches;
+const isTouch = isTouchDevice;
 
 export class HUD {
   constructor() {
@@ -67,6 +68,7 @@ export class HUD {
           <button class="tbtn" data-t="dodge">Né</button>
           <button class="tbtn" data-t="jump">Nhảy</button>
           <button class="tbtn" data-t="fly">Bay</button>
+          <button class="tbtn" data-t="map">Bản đồ</button>
         </div>
       </div>
     `;
@@ -149,6 +151,7 @@ export class HUD {
       const press = e => {
         e.preventDefault();
         if (name === 'fly') input.touchPress('fly');
+        else if (name === 'map') this.togglePanel('map');
         else if (name === 'interact') input.touchPress('interact');
         else if (name === 'jump') input.touchPress('jump');
         else if (name === 'dodge') input.touchPress('dodge');

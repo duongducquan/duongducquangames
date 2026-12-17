@@ -199,6 +199,14 @@ export function buildHumanoid(opts = {}) {
   torso.position.y = 0.13 * s;
   torso.scale.z = 0.62;
   B.chest.add(torso);
+  // lớp áo ngoài lửng (hở giữa) màu nịt — kiểu kiếm tiên áo hai tông như ảnh
+  const outer = cyl(chestW * 0.5, chestW * 0.38, 0.4 * s, o.trimColor);
+  outer.position.set(0, 0.1 * s, -0.02 * s);
+  outer.scale.z = 0.7;
+  outer.material = outer.material.clone();
+  outer.material.transparent = true;
+  outer.material.opacity = 0.42;
+  B.chest.add(outer);
   const inner = cyl(chestW * 0.34, chestW * 0.3, 0.3 * s, 0xf2ede0);
   inner.position.set(0, 0.12 * s, 0.03 * s);
   inner.scale.z = 0.5;
@@ -275,6 +283,7 @@ export function buildHumanoid(opts = {}) {
   const mixer = new THREE.AnimationMixer(group);
   const clips = buildClips(B, s);
   const view = new AnimView(mixer, clips);
+  view.group = group; // đồng nhất interface với GltfView: view.group + view.play + view.update
 
   return { group, bones: B, mixer, clips, view, weaponGroup, opts: o };
 }

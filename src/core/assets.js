@@ -4,8 +4,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 // Khi có file .glb trong public/models/, hệ thống tự ưu tiên nạp; nếu chưa có sẽ fallback sang model thủ tục riêng.
 export const MODEL_MANIFEST = {
   // P0: Nhân vật chính & thú đồng hành/kiếm bay
-  hero_male: { priority: 'P0', fallback: 'Soldier', role: 'player_male' },
-  hero_female: { priority: 'P0', fallback: 'CesiumMan', role: 'player_female' },
+  hero_male: { priority: 'P0', fallback: 'nam', role: 'player_male' },
+  nam: { priority: 'P0', fallback: 'Soldier', role: 'player_male' },
+  nu: { priority: 'P0', fallback: 'nam', role: 'player_female' },
+  hero_female: { priority: 'P0', fallback: 'nu', role: 'player_female' },
   pet_fox: { priority: 'P0', fallback: 'Fox', role: 'pet' },
   flying_sword: { priority: 'P0', fallback: null, role: 'mount' },
   // P1: Quái & Boss
@@ -25,13 +27,13 @@ class AssetManager {
     this.loader = new GLTFLoader();
   }
 
-  load(name) {
+  load(name, onProgress = null) {
     if (this.cache.has(name)) return this.cache.get(name);
     const p = new Promise(resolve => {
       this.loader.load(
         `models/${name}.glb`,
-        gltf => resolve(gltf),
-        undefined,
+        gltf => { onProgress?.({ loaded: 1, total: 1, ratio: 1 }); resolve(gltf); },
+        event => onProgress?.({ loaded: event.loaded, total: event.total, ratio: event.total ? event.loaded / event.total : null }),
         err => {
           console.warn(`Không tải được model ${name}:`, err?.message || err);
           resolve(null);

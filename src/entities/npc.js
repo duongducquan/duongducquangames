@@ -45,7 +45,7 @@ export class NPC extends Entity {
         weapon: def.look?.weapon
       });
     } else {
-      this.view = buildHumanoid(Object.assign({ scale: 1 }, def.look || {}));
+      this.view = buildHumanoid(Object.assign({ scale: 1 }, def.look || {})).view;
     }
     game.scene.add(this.view.group);
     this.plate = nameplate(def.name, def.role === 'quest' ? '#ffe9a0' : def.role === 'shop' ? '#a0e8ff' : '#e8dcc0');

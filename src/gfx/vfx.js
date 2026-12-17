@@ -1,10 +1,23 @@
 import * as THREE from 'three';
 import { engine } from '../core/engine.js';
 
-// Texture sprite chấm sáng dùng chung cho particle.
-let _spriteTex = null;
-function spriteTex() {
-  if (_spriteTex) return _spriteTex;
+// Texture sprite particle: ưu tiên PNG thật trong /fx (Kenney Particle Pack, CC0),
+// fallback gradient canvas nếu file chưa tải xong / lỗi.
+const FX_FILES = {
+  soft: 'circle_01.png',      // chấm tròn mềm (mặc định)
+  fire: 'fire_01.png',        // lửa
+  flame: 'flame_01.png',      // ngọn lửa nhỏ
+  smoke: 'smoke_01.png',      // khói
+  spark: 'spark_01.png',      // tia lửa
+  magic: 'magic_01.png',      // phép thuật / linh lực
+  star: 'star_01.png',        // tinh tinh
+  ice: 'star_03.png',         // băng
+  ring: 'circle_03.png'       // vòng năng lượng
+};
+const _fxCache = new Map();
+let _fallbackTex = null;
+function fallbackTex() {
+  if (_fallbackTex) return _fallbackTex;
   const cv = document.createElement('canvas');
   cv.width = cv.height = 64;
   const ctx = cv.getContext('2d');
@@ -14,9 +27,31 @@ function spriteTex() {
   g.addColorStop(1, 'rgba(255,255,255,0)');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 64, 64);
-  _spriteTex = new THREE.CanvasTexture(cv);
-  return _spriteTex;
+  _fallbackTex = new THREE.CanvasTexture(cv);
+  return _fallbackTex;
 }
+
+export function fxTex(kind = 'soft') {
+  if (_fxCache.has(kind)) return _fxCache.get(kind);
+  const file = FX_FILES[kind] || FX_FILES.soft;
+  const tex = new THREE.CanvasTexture(fallbackTex().image);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  new THREE.TextureLoader().load(
+    `fx/${file}`,
+    loaded => {
+      tex.image = loaded.image;
+      tex.needsUpdate = true;
+      loaded.dispose();
+    },
+    undefined,
+    () => { /* lỗi giữ fallback */ }
+  );
+  _fxCache.set(kind, tex);
+  return tex;
+}
+
+// alias cũ — mọi chỗ gọi spriteTex() giờ nhận texture PNG thật
+function spriteTex() { return fxTex('soft'); }
 
 const addMat = (color, opts = {}) => new THREE.MeshBasicMaterial({
   color, transparent: true, opacity: opts.opacity ?? 0.9,
@@ -35,12 +70,13 @@ export class VFX {
   set scene(v) { this._scene = v; }
 
   _add(effect) {
+    effect.scene = this.scene;
     if (this.effects.length > this.maxEffects) { effect.dispose(); return; }
     this.effects.push(effect);
   }
 
   // Bùng nổ hạt
-  burst(pos, { color = 0xffcc66, count = 30, speed = 6, size = 0.5, life = 0.8, gravity = -6, spread = 1, dir = null } = {}) {
+  burst(pos, { color = 0xffcc66, count = 30, speed = 6, size = 0.5, life = 0.8, gravity = -6, spread = 1, dir = null, sprite = 'soft' } = {}) {
     const n = Math.min(count, 90);
     const geo = new THREE.BufferGeometry();
     const positions = new Float32Array(n * 3);
@@ -61,7 +97,7 @@ export class VFX {
     }
     geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     const pmat = new THREE.PointsMaterial({
-      color, size, map: spriteTex(), transparent: true, opacity: 1,
+      color, size, map: fxTex(sprite), transparent: true, opacity: 1,
       blending: THREE.AdditiveBlending, depthWrite: false
     });
     const points = new THREE.Points(geo, pmat);

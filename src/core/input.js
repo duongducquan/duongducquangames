@@ -1,4 +1,6 @@
 // Input thống nhất: bàn phím/chuột + touch cùng một bảng tên hành động.
+import { isTouchDevice } from './device.js';
+
 const KEYMAP = {
   KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down',
   KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
@@ -65,7 +67,7 @@ class Input {
 
   requestLock() {
     const cv = document.querySelector('#app canvas');
-    if (cv && !this.locked && !matchMedia('(pointer: coarse)').matches) cv.requestPointerLock();
+    if (cv && !this.locked && !isTouchDevice()) cv.requestPointerLock();
   }
 
   // --- API dùng chung ---

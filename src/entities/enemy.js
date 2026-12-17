@@ -94,7 +94,7 @@ export class Enemy extends Entity {
       const kind = isDragon ? 'dragon' : isQilin ? 'qilin' : isDemonBoss ? 'demon_lord' : isHeavenBoss ? 'heaven_general' : 'wolf';
       this.view = buildCreature(kind, { scale: t.scale, color: t.look?.robeColor || 0x7a4a3a, eyeColor: t.look?.eyeColor || 0xffaa22 });
     } else {
-      this.view = buildHumanoid(Object.assign({ scale: t.scale }, t.look, { monster: false }));
+      this.view = buildHumanoid(Object.assign({ scale: t.scale }, t.look, { monster: false })).view;
     }
     game.scene.add(this.view.group);
     const bar = hpBar();
