@@ -3,7 +3,7 @@
 import fs from 'fs';
 
 const root = 'D:/TheGioiGames/public/models/';
-const DIRS = ['props', 'islands', 'nature'];
+const DIRS = ['props', 'islands', 'nature', 'buildings'];
 const png = fs.readFileSync(root + 'buildings/hexagons_medieval.png');
 const pngPad = Buffer.alloc((4 - (png.length % 4)) % 4);
 

@@ -5,3 +5,4 @@ dist/
 public/models/**/*.gltf
 public/models/**/*.bin
 _model-backup/
+.tmp/
