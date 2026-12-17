@@ -119,7 +119,7 @@ export async function loadBirdModels() {
   const loader = new GLTFLoader();
   const out = {};
   await Promise.all(BIRD_FILES.map(name => new Promise(res => {
-    loader.load(`models/${name}.glb`, g => { out[name] = g.scene; res(); }, undefined, () => res());
+    loader.load(`models/animals/${name}.glb`, g => { out[name] = g.scene; res(); }, undefined, () => res());
   })));
   _birdGlbs = out;
   return out;
@@ -301,7 +301,7 @@ export class NatureSystem {
     const picks = ['Parrot', 'Flamingo', 'Stork'].map(n => glbs[n]).filter(Boolean);
     // GltfView cần nguyên object gltf (scene + animations) — nạp riêng Fox, lỗi thì bỏ qua
     const foxGlb = await new Promise(res =>
-      new GLTFLoader().load('models/Fox.glb', g => res(g), undefined, () => res(null))
+      new GLTFLoader().load('models/animals/Fox.glb', g => res(g), undefined, () => res(null))
     );
     const defs = world.islands;
     for (const [key, island] of defs) {
