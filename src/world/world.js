@@ -3,8 +3,10 @@ import { engine } from '../core/engine.js';
 import { makeIsland } from './terrain.js';
 import {
   treeGeometry, rockGeometry, grassBlade, flowerPatch, reedClump, pagoda, gate, house, statue, monument, spike,
-  crystalCluster, lanternPost, brazier, herbMesh, oreMesh, portalMesh, chest, cloudPuff, makeRng
+  crystalCluster, lanternPost, brazier, herbMesh, oreMesh, portalMesh, chest, cloudPuff, makeRng,
+  pathStone, glowShroom, lotusPatch
 } from './props.js';
+import { waterfallMesh } from '../gfx/nature.js';
 
 // vật liệu cỏ/hoa/lau lay theo gió — uTime được cập nhật trong world.update
 const _windMats = [];
@@ -272,6 +274,8 @@ export class World {
     this.currentKey = null;
     this.cloudGroup = null;
     this.motes = [];
+    this.islets = [];
+    this.fireflies = [];
     this.time = 0;
     this.onPortal = null; // callback(portal) do main gán
   }
@@ -296,6 +300,9 @@ export class World {
       this._scatterGather(island, def);
       this._makePortals(island, def);
       this._makeMotes(island, def);
+      this._makeIslets(island, def);
+      this._makePath(island, def);
+      this._makeFireflies(island, def);
     });
     this._makeCloudSea(scene);
   }
@@ -373,6 +380,134 @@ export class World {
       scatter(flowerPatch(), 150 * veg, 0.5, 0.7);
     }
     scatter(reedClump(), 40 * Math.max(1, Math.round(def.radius / 165)), -0.8, 0.9); // lau sậy cả ven biển
+
+    // nấm linh quang phát sáng (bloom đêm)
+    if (!barren) {
+      const shrooms = new THREE.InstancedMesh(
+        glowShroom(),
+        new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x1f7a44, emissiveIntensity: 0.85 }),
+        Math.round(46 * veg)
+      );
+      let sp = 0, g3 = 0;
+      while (sp < shrooms.count && g3++ < shrooms.count * 6) {
+        const a = rng() * Math.PI * 2, r = Math.sqrt(rng()) * R * 0.85;
+        const x = Math.cos(a) * r, z = Math.sin(a) * r;
+        const h = island.heightAt(x, z);
+        if (h < 0.6 || h > def.heightScale * 0.55 || this._nearStructure(def, x, z, 6)) continue;
+        const s = 0.8 + rng() * 1.3;
+        shrooms.setMatrixAt(sp++, new THREE.Matrix4().compose(
+          new THREE.Vector3(x, h - 0.02, z),
+          new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rng() * Math.PI * 2, 0)),
+          new THREE.Vector3(s, s, s)
+        ));
+      }
+      shrooms.count = sp;
+      island.group.add(shrooms);
+    }
+    // sen trên mặt hồ
+    if (def.water) {
+      const lcount = Math.round(70 * Math.max(1, Math.round(def.radius / 300)));
+      const lotus = new THREE.InstancedMesh(lotusPatch(), new THREE.MeshLambertMaterial({ vertexColors: true }), lcount);
+      let lp = 0, g4 = 0;
+      while (lp < lcount && g4++ < lcount * 6) {
+        const a = rng() * Math.PI * 2, r = Math.sqrt(rng()) * R * 0.8;
+        const x = Math.cos(a) * r, z = Math.sin(a) * r;
+        if (island.heightAt(x, z) > def.water.y - 0.35) continue; // chỉ chỗ nước sâu
+        lotus.setMatrixAt(lp++, new THREE.Matrix4().compose(
+          new THREE.Vector3(x, def.water.y + 0.05, z),
+          new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rng() * Math.PI * 2, 0)),
+          new THREE.Vector3(0.9 + rng() * 0.6, 1, 0.9 + rng() * 0.6)
+        ));
+      }
+      lotus.count = lp;
+      island.group.add(lotus);
+    }
+  }
+
+  // hòn đảo linh nhỏ bay lơ lửng kèm thác đổ xuống hư không
+  _makeIslets(island, def) {
+    const rng = makeRng(def.seed * 71 + 17);
+    const n = def.radius >= 900 ? 3 : 1;
+    for (let i = 0; i < n; i++) {
+      const a = rng() * Math.PI * 2, r = def.radius * (0.35 + rng() * 0.3);
+      const x = Math.cos(a) * r, z = Math.sin(a) * r;
+      const g = new THREE.Group();
+      const s = 4.5 + rng() * 3.5;
+      const rock = new THREE.Mesh(rockGeometry(), new THREE.MeshLambertMaterial({ vertexColors: true }));
+      rock.scale.set(s, s * 1.6, s);
+      rock.rotation.y = rng() * Math.PI;
+      g.add(rock);
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(s * 0.72, s * 0.5, 1.1, 9), new THREE.MeshLambertMaterial({ color: 0x6faa50 }));
+      cap.position.y = s * 0.62;
+      g.add(cap);
+      const pine = new THREE.Mesh(treeGeometry('pine'), new THREE.MeshLambertMaterial({ vertexColors: true }));
+      pine.scale.setScalar(1.6 + rng() * 1.2);
+      pine.position.y = s * 0.62 + 0.5;
+      g.add(pine);
+      const holder = new THREE.Group();
+      holder.rotation.y = Math.atan2(-x, -z); // mặt thác hướng về tâm đảo
+      const fall = waterfallMesh({ width: 2.2 + rng() * 1.4, height: 15 + rng() * 8, colorA: 0xbfe8ff, colorB: 0xffffff });
+      fall.rotation.x = Math.PI; // treo ngược — dải nước đổ xuống từ đáy đảo bay
+      fall.position.set(s * 0.55, s * 0.4, 0);
+      holder.add(fall);
+      g.add(holder);
+      const baseY = island.heightAt(x, z) + 24 + rng() * 14;
+      g.position.set(x, baseY, z);
+      island.group.add(g);
+      this.islets.push({ g, baseY, phase: rng() * Math.PI * 2, fall });
+    }
+  }
+
+  // đường đá lát nối cổng -> chùa (nếu đảo có cả hai)
+  _makePath(island, def) {
+    const gateS = def.structures.find(s => s.t === 'gate');
+    const pagodaS = def.structures.find(s => s.t === 'pagoda');
+    if (!gateS || !pagodaS) return;
+    const dx = pagodaS.x - gateS.x, dz = pagodaS.z - gateS.z;
+    const n = Math.max(6, Math.round(Math.hypot(dx, dz) / 2.4));
+    const inst = new THREE.InstancedMesh(pathStone(), new THREE.MeshLambertMaterial({ vertexColors: true }), n);
+    const rng = makeRng(def.seed * 91 + 5);
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3(), p = new THREE.Vector3();
+    for (let i = 0; i < n; i++) {
+      const t = i / (n - 1);
+      const px = gateS.x + dx * t + (rng() - 0.5) * 1.6;
+      const pz = gateS.z + dz * t + (rng() - 0.5) * 1.6;
+      p.set(px, island.heightAt(px, pz) - 0.02, pz);
+      e.set(0, rng() * Math.PI, 0);
+      q.setFromEuler(e);
+      const s = 0.8 + rng() * 0.5;
+      sc.set(s, 1, s);
+      m.compose(p, q, sc);
+      inst.setMatrixAt(i, m);
+    }
+    island.group.add(inst);
+  }
+
+  // đom đóm — chỉ sáng về đêm
+  _makeFireflies(island, def) {
+    const rng = makeRng(def.seed * 101 + 3);
+    const n = 110;
+    const geo = new THREE.BufferGeometry();
+    const pos = new Float32Array(n * 3);
+    let placed = 0, guard = 0;
+    while (placed < n && guard++ < n * 6) {
+      const a = rng() * Math.PI * 2, r = Math.sqrt(rng()) * def.radius * 0.55;
+      const x = Math.cos(a) * r, z = Math.sin(a) * r;
+      const h = island.heightAt(x, z);
+      if (h < 0.5) continue;
+      pos[placed * 3] = x;
+      pos[placed * 3 + 1] = h + 0.5 + rng() * 1.8;
+      pos[placed * 3 + 2] = z;
+      placed++;
+    }
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const mat = new THREE.PointsMaterial({
+      color: 0xd8ff9a, size: 0.45, transparent: true, opacity: 0,
+      blending: THREE.AdditiveBlending, depthWrite: false
+    });
+    const pts = new THREE.Points(geo, mat);
+    island.group.add(pts);
+    this.fireflies.push({ pts, mat, phase: rng() * 6.28 });
   }
 
   _nearStructure(def, x, z, d) {
@@ -570,6 +705,18 @@ export class World {
       m.pts.position.y = Math.sin(this.time * m.speed) * 1.5;
     }
     if (this.cloudGroup) this.cloudGroup.rotation.y += dt * 0.004;
+    // đảo bay nhấp nhô + thác nhỏ chảy
+    for (const it of this.islets) {
+      it.g.position.y = it.baseY + Math.sin(this.time * 0.5 + it.phase) * 1.3;
+      it.fall.userData.tick?.(dt, this.time);
+    }
+    // đom đóm chỉ hiện về đêm
+    const elevN = Math.sin(engine.dayTime * Math.PI * 2);
+    const night = Math.max(0, Math.min(1, -elevN * 2.2));
+    for (const f of this.fireflies) {
+      f.mat.opacity = night * (0.45 + 0.55 * Math.abs(Math.sin(this.time * 2.1 + f.phase)));
+      f.pts.rotation.y += dt * 0.04;
+    }
     // cổng xoay + phát hiện bước vào
     for (const p of this.portals) {
       p.mesh.userData.disc.rotation.z += dt * 1.2;

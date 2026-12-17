@@ -169,6 +169,43 @@ export function rockGeometry() {
   return treeGeoms._rock;
 }
 
+// viên đá lát đường — hai tấm chồng lệch tạo cảm giác đá rời
+export function pathStone() {
+  if (treeGeoms._pstone) return treeGeoms._pstone;
+  const parts = [
+    { geom: new THREE.BoxGeometry(1.25, 0.1, 0.9), color: 0x9a948a, matrix: M(0, 0.05, 0, 0, 0.2, 0) },
+    { geom: new THREE.BoxGeometry(0.9, 0.1, 0.7), color: 0x8a857c, matrix: M(0.2, 0.06, 0.15, 0, -0.4, 0) }
+  ];
+  treeGeoms._pstone = mergeGeoms(parts);
+  return treeGeoms._pstone;
+}
+
+// cụm nấm linh quang — nắp phát sáng nhờ material emissive khi đặt
+export function glowShroom() {
+  if (treeGeoms._shroom) return treeGeoms._shroom;
+  const parts = [];
+  const spots = [[0, 0, 1], [0.32, 0.12, 0.7], [-0.26, 0.2, 0.55]];
+  for (const [x, z, s] of spots) {
+    const h = 0.32 * s;
+    parts.push({ geom: new THREE.CylinderGeometry(0.05 * s, 0.07 * s, h, 5), color: 0xd8d2bc, matrix: M(x, h / 2, z) });
+    parts.push({ geom: new THREE.SphereGeometry(0.16 * s, 7, 5, 0, Math.PI * 2, 0, Math.PI / 2), color: 0x8fe8a8, matrix: M(x, h, z) });
+  }
+  treeGeoms._shroom = mergeGeoms(parts);
+  return treeGeoms._shroom;
+}
+
+// vũng sen: lá sen + nụ hồng
+export function lotusPatch() {
+  if (treeGeoms._lotus) return treeGeoms._lotus;
+  const parts = [
+    { geom: new THREE.CylinderGeometry(0.42, 0.5, 0.05, 9), color: 0x4a8a5a, matrix: M(0, 0, 0) },
+    { geom: new THREE.CylinderGeometry(0.3, 0.38, 0.05, 9), color: 0x559a62, matrix: M(0.55, 0.01, 0.3) },
+    { geom: new THREE.SphereGeometry(0.13, 7, 6), color: 0xffb0c8, matrix: M(0.1, 0.12, -0.05) }
+  ];
+  treeGeoms._lotus = mergeGeoms(parts);
+  return treeGeoms._lotus;
+}
+
 // ---------- công trình ----------
 const solidMat = c => new THREE.MeshLambertMaterial({ color: c });
 

@@ -70,6 +70,23 @@ class Engine {
     }));
     this.scene.add(this.stars);
 
+    // trăng — sprite canvas, mọc đối diện mặt trời lúc đêm
+    const moonCv = document.createElement('canvas');
+    moonCv.width = moonCv.height = 64;
+    const mctx = moonCv.getContext('2d');
+    const mg = mctx.createRadialGradient(32, 32, 6, 32, 32, 30);
+    mg.addColorStop(0, 'rgba(255,250,235,1)');
+    mg.addColorStop(0.55, 'rgba(240,238,220,0.95)');
+    mg.addColorStop(0.7, 'rgba(220,225,245,0.35)');
+    mg.addColorStop(1, 'rgba(200,215,255,0)');
+    mctx.fillStyle = mg;
+    mctx.fillRect(0, 0, 64, 64);
+    this.moon = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(moonCv), transparent: true, opacity: 0, depthWrite: false }));
+    this.moon.scale.setScalar(46);
+    this.scene.add(this.moon);
+    this.meteors = [];
+    this._meteorT = 6;
+
     // hậu kỳ: bloom — bật mặc định cho chất điện ảnh, tắt trong Cài đặt nếu GPU yếu
     this.bloomPref = localStorage.getItem('bloom') !== '0';
     this.composer = new EffectComposer(this.renderer);
@@ -168,6 +185,41 @@ class Engine {
     }
     this.stars.material.opacity = Math.max(0, -elev * 1.6);
     if (this.stars.material.opacity > 0) this.stars.position.copy(this.camera.position);
+
+    // trăng mọc đối diện mặt trời
+    const night = Math.max(0, -elev);
+    this.moon.material.opacity = Math.min(1, night * 1.4);
+    const t2 = this.sun.target.position;
+    this.moon.position.set(t2.x - Math.cos(a) * 320, t2.y + Math.max(40, -elev * 240), t2.z - 70);
+
+    // sao băng ngẫu nhiên lúc đêm
+    this._meteorT -= dt;
+    if (night > 0.25 && this._meteorT <= 0) {
+      this._meteorT = 5 + Math.random() * 12;
+      const dir = new THREE.Vector3(Math.random() - 0.5, -0.4 - Math.random() * 0.3, Math.random() - 0.5).normalize();
+      const start = this.camera.position.clone().add(new THREE.Vector3((Math.random() - 0.5) * 500, 180 + Math.random() * 120, (Math.random() - 0.5) * 500));
+      const line = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints([start.clone(), start.clone()]),
+        new THREE.LineBasicMaterial({ color: 0xcfe8ff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      line.userData = { start, dir, life: 1.2, age: 0 };
+      this.scene.add(line);
+      this.meteors.push(line);
+    }
+    for (let i = this.meteors.length - 1; i >= 0; i--) {
+      const m = this.meteors[i], u = m.userData;
+      u.age += dt;
+      const head = u.start.clone().addScaledVector(u.dir, u.age * 260);
+      const tail = head.clone().addScaledVector(u.dir, 24);
+      m.geometry.setFromPoints([head, tail]);
+      m.material.opacity = 0.9 * Math.max(0, 1 - u.age / u.life);
+      if (u.age >= u.life) {
+        this.scene.remove(m);
+        m.geometry.dispose();
+        m.material.dispose();
+        this.meteors.splice(i, 1);
+      }
+    }
   }
 
   start() {
