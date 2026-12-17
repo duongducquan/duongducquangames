@@ -73,9 +73,11 @@ export function makeIsland(def) {
   const cCliff = new THREE.Color(def.palette.cliff);
   const tmp = new THREE.Color();
 
+  const grid = new Float32Array(pos.count); // cao độ đỉnh lưới — nguồn cho surfaceAt
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i);
     const h = heightAt(x, z);
+    grid[i] = h;
     pos.setY(i, h);
     // màu theo độ cao + độ dốc
     const hn = Math.min(1, Math.max(0, h / (def.heightScale * 0.9)));
@@ -109,5 +111,19 @@ export function makeIsland(def) {
     if (def.water.lava) wm.emissive = new THREE.Color(def.water.color).multiplyScalar(0.55);
   }
 
-  return { group, heightAt, def, mesh: terrain, water };
+  // nội suy theo đúng tam giác mesh (đường chéo anti b–d) — khớp mặt hiển thị,
+  // hết cảnh cây/đá/nhân vật lún hoặc nổi trên sườn dốc
+  const step = size / segs, half = size / 2, w = segs + 1;
+  function surfaceAt(x, z) {
+    const fx = Math.min(segs - 1e-6, Math.max(0, (x + half) / step));
+    const fz = Math.min(segs - 1e-6, Math.max(0, (z + half) / step));
+    const ix = Math.floor(fx), iz = Math.floor(fz);
+    const tx = fx - ix, tz = fz - iz;
+    const ha = grid[iz * w + ix], hb = grid[(iz + 1) * w + ix];
+    const hc = grid[(iz + 1) * w + ix + 1], hd = grid[iz * w + ix + 1];
+    if (tx + tz <= 1) return ha + (hd - ha) * tx + (hb - ha) * tz;
+    return hc + (hb - hc) * (1 - tx) + (hd - hc) * (1 - tz);
+  }
+
+  return { group, heightAt: surfaceAt, surfaceAt, def, mesh: terrain, water };
 }

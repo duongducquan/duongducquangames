@@ -350,8 +350,8 @@ export class World {
     };
     if (!barren) {
       const veg = Math.max(1, Math.round(def.radius / 165)); // cỏ hoa tỉ lệ theo diện tích đảo
-      scatter(grassBlade(), 350 * veg, 0.4, 0.9);
-      scatter(flowerPatch(), 90 * veg, 0.5, 0.7);
+      scatter(grassBlade(), 560 * veg, 0.4, 0.9);
+      scatter(flowerPatch(), 150 * veg, 0.5, 0.7);
     }
     scatter(reedClump(), 40 * Math.max(1, Math.round(def.radius / 165)), -0.8, 0.9); // lau sậy cả ven biển
   }

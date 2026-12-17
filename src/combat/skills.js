@@ -22,7 +22,7 @@ export const SKILLS = [
             const t = e.pos.clone(); t.y += 1.2;
             if (pos.distanceToSquared(t) < 2.6) {
               game.damageEnemy(e, dmg, 0xaaddff);
-              vfx.burst(pos, { color: 0xaaddff, count: 12, speed: 4, size: 0.3, life: 0.4 });
+              vfx.burst(pos, { color: 0xaaddff, count: 12, speed: 4, size: 0.3, life: 0.4, sprite: 'magic' });
               return false;
             }
           }
@@ -30,7 +30,7 @@ export const SKILLS = [
           if (pos.y < gh) return false;
           return true;
         },
-        onEnd: (pos) => vfx.burst(pos, { color: 0xaaddff, count: 16, speed: 5, size: 0.35, life: 0.5 })
+        onEnd: (pos) => vfx.burst(pos, { color: 0xaaddff, count: 16, speed: 5, size: 0.35, life: 0.5, sprite: 'magic' })
       });
     }
   },
@@ -61,7 +61,7 @@ export const SKILLS = [
             if (e.dead || e.respawn > 0 || e.islandKey !== game.world.currentKey) continue;
             const t = e.pos.clone(); t.y += 1.2;
             if (pos.distanceToSquared(t) < 3.2) {
-              vfx.burst(pos, { color: 0xff7733, count: 46, speed: 8, size: 0.55, life: 0.8 });
+              vfx.burst(pos, { color: 0xff7733, count: 46, speed: 8, size: 0.55, life: 0.8, sprite: 'fire' });
               vfx.ring(pos, { color: 0xffaa44, r1: 4.5, life: 0.45 });
               areaDamage(game, pos, 4.5, dmg, 0xff7733);
               return false;
@@ -69,7 +69,7 @@ export const SKILLS = [
           }
           const gh = game.world.heightAt(pos.x, pos.z);
           if (pos.y < gh + 0.2) {
-            vfx.burst(pos, { color: 0xff7733, count: 40, speed: 7, size: 0.5, life: 0.8 });
+            vfx.burst(pos, { color: 0xff7733, count: 40, speed: 7, size: 0.5, life: 0.8, sprite: 'fire' });
             vfx.ring(new THREE.Vector3(pos.x, gh, pos.z), { color: 0xffaa44, r1: 4.5, life: 0.45 });
             areaDamage(game, pos, 4.5, dmg, 0xff7733);
             return false;
@@ -145,7 +145,7 @@ export const SKILLS = [
       const tornado = setInterval(() => {
         const pos = start.clone().addScaledVector(dir, traveled);
         pos.y = game.world.heightAt(pos.x, pos.z);
-        vfx.burst(pos.clone().setY(pos.y + 1), { color: 0xa0ffcc, count: 10, speed: 5, size: 0.45, life: 0.5, gravity: 2 });
+        vfx.burst(pos.clone().setY(pos.y + 1), { color: 0xa0ffcc, count: 10, speed: 5, size: 0.45, life: 0.5, gravity: 2, sprite: 'smoke' });
         for (const e of game.enemies) {
           if (e.dead || e.respawn > 0 || e.islandKey !== game.world.currentKey || hitSet.has(e)) continue;
           if (e.dist2To(pos) < 9) { hitSet.add(e); game.damageEnemy(e, dmg, 0xa0ffcc); }
@@ -184,7 +184,7 @@ export const SKILLS = [
       to.y = game.world.heightAt(to.x, to.z) + 0.2;
       if (to.y > -Infinity) p.pos.copy(to);
       p.iframes = Math.max(p.iframes, 1.2);
-      vfx.burst(p.pos.clone(), { color: 0xffe9a0, count: 26, speed: 6, size: 0.4, life: 0.6 });
+      vfx.burst(p.pos.clone(), { color: 0xffe9a0, count: 26, speed: 6, size: 0.4, life: 0.6, sprite: 'star' });
     }
   }
 ];

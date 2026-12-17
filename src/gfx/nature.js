@@ -234,24 +234,39 @@ export class NatureSystem {
     const defs = world.islands;
     for (const [key, island] of defs) {
       const def = island.def;
-      // thác nước đặt cạnh vách đảo
+      // thác nước — quét góc, chọn chỗ vách dốc nhất (chênh cao vành trong/ngoài)
       const wRng = makeRng(def.seed * 51 + 3);
-      const wa = wRng() * Math.PI * 2;
-      const wx = Math.cos(wa) * def.radius * 0.78;
-      const wz = Math.sin(wa) * def.radius * 0.78;
-      const wh = island.heightAt(wx, wz);
+      const cand = [];
+      for (let k = 0; k < 24; k++) {
+        const a = wRng() * Math.PI * 2;
+        const drop = island.heightAt(Math.cos(a) * def.radius * 0.72, Math.sin(a) * def.radius * 0.72)
+          - island.heightAt(Math.cos(a) * def.radius * 0.9, Math.sin(a) * def.radius * 0.9);
+        cand.push({ a, drop });
+      }
+      cand.sort((p, q) => q.drop - p.drop);
+      const angles = [cand[0].a];
+      const alt = cand.find(c => Math.abs(c.a - cand[0].a) > 1.2 && Math.abs(c.a - cand[0].a) < Math.PI * 2 - 1.2);
+      if (alt && def.radius >= 800) angles.push(alt.a); // đảo lớn có thêm thác thứ hai
       const isHot = def.key === 'hoadiem';
       const isIce = def.key === 'bangphach';
-      const wScale = Math.min(2.2, def.radius / 140); // đảo lớn có thác lớn
-      const wf = waterfallMesh({
-        width: (7 + wRng() * 4) * wScale, height: (10 + wRng() * 8) * wScale,
-        colorA: isHot ? 0xffb070 : isIce ? 0xcfeaff : 0xbfe8ff,
-        colorB: isHot ? 0xfff0c0 : 0xffffff
-      });
-      wf.position.set(wx, Math.max(wh - 4, def.water?.y ?? 0) , wz);
-      wf.lookAt(0, wf.position.y, 0);
-      island.group.add(wf);
-      this.groups.push({ obj: wf, island: key });
+      const wScale = Math.min(2.2, def.radius / 140);
+      for (const wa of angles) {
+        const wx = Math.cos(wa) * def.radius * 0.82;
+        const wz = Math.sin(wa) * def.radius * 0.82;
+        const foot = Math.max(
+          island.heightAt(Math.cos(wa) * def.radius * 0.92, Math.sin(wa) * def.radius * 0.92),
+          def.water?.y ?? 0
+        );
+        const wf = waterfallMesh({
+          width: (7 + wRng() * 4) * wScale, height: (10 + wRng() * 8) * wScale,
+          colorA: isHot ? 0xffb070 : isIce ? 0xcfeaff : 0xbfe8ff,
+          colorB: isHot ? 0xfff0c0 : 0xffffff
+        });
+        wf.position.set(wx, foot, wz);
+        wf.lookAt(0, foot, 0);
+        island.group.add(wf);
+        this.groups.push({ obj: wf, island: key });
+      }
 
       // đàn chim — dùng GLB ngẫu nhiên
       const glb = picks.length ? picks[Math.floor(wRng() * picks.length)] : null;
