@@ -87,12 +87,13 @@ class Engine {
     this.meteors = [];
     this._meteorT = 6;
 
-    // hậu kỳ: bloom — bật mặc định cho chất điện ảnh, tắt trong Cài đặt nếu GPU yếu
-    this.bloomPref = localStorage.getItem('bloom') !== '0';
+    // hậu kỳ: bloom — MẶC ĐỊNH TẮT: UnrealBloomPass gây màn hình đen trên một số
+    // GPU/driver (đã gặp trên máy này). Bật thủ công trong Cài đặt nếu máy chơi tốt.
+    this.bloomPref = localStorage.getItem('bloom') === '1';
     this.composer = new EffectComposer(this.renderer);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     this.bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.35, 0.5, 0.9);
-    this.bloomPass.enabled = this.bloomPref;
+    this.bloomPass.enabled = this.bloomPref && this.quality === 'high';
     this.composer.addPass(this.bloomPass);
     this.composer.addPass(new OutputPass());
 
