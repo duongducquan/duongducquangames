@@ -4,7 +4,7 @@ import { makeIsland } from './terrain.js';
 import {
   treeGeometry, rockGeometry, grassBlade, flowerPatch, reedClump, pagoda, gate, house, statue, monument, spike,
   crystalCluster, lanternPost, brazier, herbMesh, oreMesh, portalMesh, chest, cloudPuff, makeRng,
-  pathStone, glowShroom, lotusPatch
+  pathStone, glowShroom, lotusPatch, cultivationTable, swordRack, herbDryingRack, pillFurnace, skiff
 } from './props.js';
 import { waterfallMesh } from '../gfx/nature.js';
 
@@ -49,7 +49,10 @@ export const ISLANDS = [
       { t: 'lanternPost', x: -18, z: 34, a: {} },
       { t: 'brazier', x: 0, z: -90, a: {} },
       { t: 'statue', x: -60, z: -40, a: { scale: 2 } },
-      { t: 'statue', x: 60, z: -40, a: { scale: 2 } }
+      { t: 'statue', x: 60, z: -40, a: { scale: 2 } },
+      { t: 'cultivationTable', x: -34, z: -28, a: { color: 0x7fb4a0 } },
+      { t: 'herbRack', x: -72, z: 18, a: { color: 0x7fa768 } },
+      { t: 'boat', x: 1900, z: 0, ry: -Math.PI / 2, a: {} }
     ],
     npcs: [
       { id: 'thon_truong', name: 'Thôn Trưởng Trần', role: 'quest', x: 16, z: -96, look: { hair: 'bun', robeColor: 0x8a6a4a, weapon: 'none' } },
@@ -78,7 +81,9 @@ export const ISLANDS = [
       { t: 'lanternPost', x: -10, z: -12, a: {} },
       { t: 'lanternPost', x: 10, z: -12, a: {} },
       { t: 'house', x: -30, z: -20, a: { wall: 0xd8ccb4, roof: 0x3a5a4a } },
-      { t: 'house', x: 30, z: -20, a: { wall: 0xd8ccb4, roof: 0x3a5a4a } }
+      { t: 'house', x: 30, z: -20, a: { wall: 0xd8ccb4, roof: 0x3a5a4a } },
+      { t: 'swordRack', x: -20, z: 12, ry: -0.25, a: {} },
+      { t: 'cultivationTable', x: 22, z: 12, a: { color: 0x78c8af } }
     ],
     npcs: [
       { id: 'chuong_mon', name: 'Chưởng Môn Thanh Vân', role: 'quest', x: 0, z: -50, look: { hair: 'bun', robeColor: 0x3a5a6a, weapon: 'staff' } },
@@ -108,7 +113,9 @@ export const ISLANDS = [
       { t: 'statue', x: -22, z: 8, a: { scale: 1.2 } },
       { t: 'statue', x: 22, z: 8, a: { scale: 1.2 } },
       { t: 'brazier', x: -8, z: -28, a: {} },
-      { t: 'brazier', x: 8, z: -28, a: {} }
+      { t: 'brazier', x: 8, z: -28, a: {} },
+      { t: 'swordRack', x: 26, z: 24, ry: -0.2, a: {} },
+      { t: 'cultivationTable', x: -28, z: 22, a: { color: 0x9bbadd } }
     ],
     npcs: [
       { id: 'kiem_ton', name: 'Kiếm Tôn Cô Cô', role: 'quest', x: 0, z: -32, look: { gender: 'female', hair: 'ponytail', robeColor: 0xc8d4e4, weapon: 'sword' } },
@@ -136,7 +143,9 @@ export const ISLANDS = [
       { t: 'spike', x: 30, z: 26, a: { height: 11, color: 0x2e2226 } },
       { t: 'gate', x: 0, z: 40, ry: Math.PI, a: { color: 0x3a2a26, trim: 0xc86a2c } },
       { t: 'crystal', x: 44, z: -30, a: { color: 0xff8a4c } },
-      { t: 'crystal', x: -46, z: -34, a: { color: 0xff8a4c } }
+      { t: 'crystal', x: -46, z: -34, a: { color: 0xff8a4c } },
+      { t: 'pillFurnace', x: 0, z: -2, a: { color: 0xff6a32 } },
+      { t: 'herbRack', x: -26, z: 4, a: { color: 0xb8944d } }
     ],
     npcs: [
       { id: 'hoa_lao', name: 'Hỏa Lão Quái', role: 'quest', x: 6, z: -26, look: { hair: 'short', robeColor: 0x8a3a2a, weapon: 'none', skinColor: 0xd8a078 } },
@@ -163,7 +172,8 @@ export const ISLANDS = [
       { t: 'statue', x: 16, z: -24, a: { scale: 1.3 } },
       { t: 'crystal', x: 40, z: 30, a: { color: 0x9fd8ff } },
       { t: 'crystal', x: -42, z: 36, a: { color: 0x9fd8ff } },
-      { t: 'crystal', x: 0, z: 50, a: { color: 0xbfe8ff } }
+      { t: 'crystal', x: 0, z: 50, a: { color: 0xbfe8ff } },
+      { t: 'cultivationTable', x: 26, z: 4, a: { color: 0xa9dcf0 } }
     ],
     npcs: [
       { id: 'bang_tien_co', name: 'Băng Tiên Cô', role: 'quest', x: 0, z: -46, look: { gender: 'female', hair: 'long', robeColor: 0xbfe0f4, weapon: 'sword' } },
@@ -191,7 +201,8 @@ export const ISLANDS = [
       { t: 'statue', x: 15, z: -22, a: { scale: 1.2 } },
       { t: 'crystal', x: 38, z: 28, a: { color: 0x7fe0d8 } },
       { t: 'lanternPost', x: -9, z: 6, a: { color: 0x7fe0e8 } },
-      { t: 'lanternPost', x: 9, z: 6, a: { color: 0x7fe0e8 } }
+      { t: 'lanternPost', x: 9, z: 6, a: { color: 0x7fe0e8 } },
+      { t: 'boat', x: 120, z: 0, ry: -Math.PI / 2, a: {} }
     ],
     npcs: [
       { id: 'long_vuong', name: 'Long Vương Na Cha', role: 'quest', x: 0, z: -44, look: { hair: 'bun', robeColor: 0x2a7a9a, weapon: 'spear' } },
@@ -218,7 +229,9 @@ export const ISLANDS = [
       { t: 'brazier', x: -8, z: 8, a: { color: 0xa84cff } },
       { t: 'brazier', x: 8, z: 8, a: { color: 0xa84cff } },
       { t: 'gate', x: 0, z: 42, ry: Math.PI, a: { color: 0x241a2e, trim: 0x8a4cc8 } },
-      { t: 'crystal', x: 40, z: -40, a: { color: 0xa84cff } }
+      { t: 'crystal', x: 40, z: -40, a: { color: 0xa84cff } },
+      { t: 'cultivationTable', x: 0, z: 14, a: { color: 0xb36cff } },
+      { t: 'swordRack', x: 30, z: 16, ry: 0.3, a: {} }
     ],
     npcs: [
       { id: 'ma_tuong', name: 'Ma Tướng Hắc Ảnh', role: 'quest', x: 0, z: -28, look: { hair: 'long', robeColor: 0x2a1a3a, weapon: 'saber', skinColor: 0x9a8a9a, eyeColor: 0xff3a3a, monster: true } },
@@ -247,7 +260,9 @@ export const ISLANDS = [
       { t: 'lanternPost', x: 12, z: -16, a: { color: 0xffe0a0 } },
       { t: 'lanternPost', x: -12, z: 0, a: { color: 0xffe0a0 } },
       { t: 'lanternPost', x: 12, z: 0, a: { color: 0xffe0a0 } },
-      { t: 'crystal', x: 44, z: 34, a: { color: 0xffe9a0 } }
+      { t: 'crystal', x: 44, z: 34, a: { color: 0xffe9a0 } },
+      { t: 'cultivationTable', x: 0, z: 10, a: { color: 0xf0d778 } },
+      { t: 'swordRack', x: 27, z: 8, a: {} }
     ],
     npcs: [
       { id: 'thien_de', name: 'Thiên Đế Hư Vô', role: 'quest', x: 0, z: -54, look: { hair: 'bun', robeColor: 0xf0e0c0, weapon: 'sword' } },
@@ -295,6 +310,10 @@ export class World {
       island.group.position.copy(def.center);
       this.islands.set(def.key, island);
       scene.add(island.group);
+      // nhà trên mọi đảo dùng model GLB (kind xen kẽ home_a/home_b)
+      let hi = 0;
+      def.structures = (def.structures || []).map(s =>
+        s.t === 'house' ? { ...s, t: 'houseGlb', a: { ...s.a, kind: (hi++ + def.index) % 2 ? 'home_b' : 'home_a' } } : s);
       this._makeCity(island, def);
       this._scatterProps(island, def);
       this._placeStructures(island, def);
@@ -311,6 +330,24 @@ export class World {
   _scatterProps(island, def) {
     const rng = makeRng(def.seed * 13 + 5);
     const R = def.radius;
+    const woodlandPatches = [];
+    const patchCount = Math.max(5, Math.min(15, Math.round(R / 210)));
+    for (let i = 0, tries = 0; i < patchCount && tries < patchCount * 12; tries++) {
+      const a = rng() * Math.PI * 2, r = R * (0.28 + rng() * 0.48);
+      const x = Math.cos(a) * r, z = Math.sin(a) * r, h = island.heightAt(x, z);
+      if (h < 0.5 || h > def.heightScale * 0.72 || this._nearStructure(def, x, z, 24)) continue;
+      if (def.city && this._nearStreet(def.city, x, z, 24)) continue;
+      woodlandPatches.push({ x, z, spread: Math.max(5, R * (0.025 + rng() * 0.018)) });
+      i++;
+    }
+    const rockPatches = [];
+    for (let i = 0, tries = 0; i < Math.max(4, Math.round(R / 250)) && tries < Math.max(4, Math.round(R / 250)) * 12; tries++) {
+      const a = rng() * Math.PI * 2, r = R * (0.52 + rng() * 0.38);
+      const x = Math.cos(a) * r, z = Math.sin(a) * r;
+      if (island.heightAt(x, z) < -1) continue;
+      rockPatches.push({ x, z, spread: Math.max(4, R * 0.035) });
+      i++;
+    }
     // cây instanced theo loại
     for (const [kind, count] of def.trees) {
       const geo = treeGeometry(kind);
@@ -318,8 +355,15 @@ export class World {
       inst.castShadow = true;
       let placed = 0, guard = 0;
       while (placed < count && guard++ < count * 8) {
-        const a = rng() * Math.PI * 2, r = Math.sqrt(rng()) * R * 0.9;
-        const x = Math.cos(a) * r, z = Math.sin(a) * r;
+        let x, z;
+        if (woodlandPatches.length && rng() < 0.82) {
+          const patch = woodlandPatches[Math.floor(rng() * woodlandPatches.length)];
+          x = patch.x + (rng() + rng() - 1) * patch.spread * 2;
+          z = patch.z + (rng() + rng() - 1) * patch.spread * 2;
+        } else {
+          const a = rng() * Math.PI * 2, r = Math.sqrt(rng()) * R * 0.9;
+          x = Math.cos(a) * r; z = Math.sin(a) * r;
+        }
         const h = island.heightAt(x, z);
         if (h < 0.5 || h > def.heightScale * 0.75) continue;
         if (this._nearStructure(def, x, z, 10)) continue;
@@ -341,8 +385,15 @@ export class World {
     rinst.castShadow = true;
     let rp = 0, guard2 = 0;
     while (rp < def.rockCount && guard2++ < def.rockCount * 8) {
-      const a = rng() * Math.PI * 2, r = Math.sqrt(rng()) * R * 0.95;
-      const x = Math.cos(a) * r, z = Math.sin(a) * r;
+      let x, z;
+      if (rockPatches.length && rng() < 0.72) {
+        const patch = rockPatches[Math.floor(rng() * rockPatches.length)];
+        x = patch.x + (rng() + rng() - 1) * patch.spread * 2;
+        z = patch.z + (rng() + rng() - 1) * patch.spread * 2;
+      } else {
+        const a = rng() * Math.PI * 2, r = Math.sqrt(rng()) * R * 0.95;
+        x = Math.cos(a) * r; z = Math.sin(a) * r;
+      }
       const h = island.heightAt(x, z);
       if (h < -1) continue;
       if (def.city && this._nearStreet(def.city, x, z, 6)) continue;
@@ -488,28 +539,46 @@ export class World {
     island.group.add(rockI, capI, pineI);
   }
 
-  // đường đá lát nối cổng -> chùa (nếu đảo có cả hai)
+  // Đường chính và các nhánh đá nối từ cổng tới điểm tu luyện, cửa hàng, NPC.
   _makePath(island, def) {
     const gateS = def.structures.find(s => s.t === 'gate');
-    const pagodaS = def.structures.find(s => s.t === 'pagoda');
-    if (!gateS || !pagodaS) return;
-    const dx = pagodaS.x - gateS.x, dz = pagodaS.z - gateS.z;
-    const n = Math.max(6, Math.round(Math.hypot(dx, dz) / 2.4));
-    const inst = new THREE.InstancedMesh(pathStone(), new THREE.MeshLambertMaterial({ vertexColors: true }), n);
-    const rng = makeRng(def.seed * 91 + 5);
+    const landmark = def.structures.find(s => s.t === 'pagoda')
+      || def.structures.find(s => s.t === 'monument')
+      || def.structures.find(s => s.t === 'pillFurnace')
+      || def.structures.find(s => s.t === 'cultivationTable');
+    if (!gateS || !landmark) return;
+    this._pathSegment(island, def, gateS, landmark, 0);
+    if (def.key === 'tantu') return; // the starter village already has a street grid
+    for (const npc of def.npcs || []) {
+      if (Math.hypot(npc.x - landmark.x, npc.z - landmark.z) < 58) {
+        this._pathSegment(island, def, landmark, npc, 1);
+      }
+    }
+  }
+
+  _pathSegment(island, def, from, to, branch) {
+    const dx = to.x - from.x, dz = to.z - from.z;
+    const len = Math.hypot(dx, dz);
+    if (len < 8) return;
+    const n = Math.max(5, Math.round(len / 2.6));
+    const inst = new THREE.InstancedMesh(pathStone(), new THREE.MeshLambertMaterial({ vertexColors: true }), n * 2);
+    const rng = makeRng(def.seed * 91 + Math.round(from.x * 7 + from.z * 13 + to.x * 3 + to.z * 5 + branch));
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3(), p = new THREE.Vector3();
+    const px = -dz / len, pz = dx / len;
+    let placed = 0;
     for (let i = 0; i < n; i++) {
       const t = i / (n - 1);
-      const px = gateS.x + dx * t + (rng() - 0.5) * 1.6;
-      const pz = gateS.z + dz * t + (rng() - 0.5) * 1.6;
-      p.set(px, island.heightAt(px, pz) - 0.02, pz);
-      e.set(0, rng() * Math.PI, 0);
-      q.setFromEuler(e);
-      const s = 0.8 + rng() * 0.5;
-      sc.set(s, 1, s);
-      m.compose(p, q, sc);
-      inst.setMatrixAt(i, m);
+      for (const side of [-0.72, 0.72]) {
+        const x = from.x + dx * t + px * side + (rng() - 0.5) * 0.42;
+        const z = from.z + dz * t + pz * side + (rng() - 0.5) * 0.42;
+        p.set(x, island.heightAt(x, z) - 0.02, z);
+        e.set(0, rng() * Math.PI, 0); q.setFromEuler(e);
+        const s = 0.82 + rng() * 0.34;
+        sc.set(s, 1, s); m.compose(p, q, sc);
+        inst.setMatrixAt(placed++, m);
+      }
     }
+    inst.count = placed;
     island.group.add(inst);
   }
 
@@ -567,14 +636,9 @@ export class World {
       for (const np of def.npcs) if (Math.hypot(np.x - x, np.z - z) < 9) return;
       const w = 3.4 + rng() * 1.8;
       placed.push({ x, z });
-      def.structures.push({
-        t: 'house', x, z, ry,
-        a: {
-          w, d: w * (0.8 + rng() * 0.4), h: 2 + rng() * 1.2,
-          wall: [0xc9b490, 0xb8a488, 0xd8ccb4, 0xa89878][Math.floor(rng() * 4)],
-          roof: [0x4a4a52, 0x3a5a4a, 0x5a3a32, 0x2a4a5a][Math.floor(rng() * 4)]
-        }
-      });
+      const r2 = rng();
+      const kind = r2 < 0.4 ? 'home_a' : r2 < 0.7 ? 'home_b' : r2 < 0.84 ? 'tavern' : r2 < 0.93 ? 'market' : 'tower_a';
+      def.structures.push({ t: 'houseGlb', x, z, ry, a: { w, kind } });
     };
     for (const x of city.vx) {
       for (let z = -16; z <= 264; z += 26) {
@@ -679,14 +743,20 @@ export class World {
       spike: a => spike(a.height || 8, a.color),
       crystal: a => crystalCluster(a.color),
       lanternPost: a => lanternPost(a.color),
-      brazier: a => brazier(a.color)
+      brazier: a => brazier(a.color),
+      cultivationTable: a => cultivationTable(a.color),
+      swordRack: () => swordRack(),
+      herbRack: a => herbDryingRack(a.color),
+      pillFurnace: a => pillFurnace(a.color),
+      boat: () => skiff()
     };
     for (const st of def.structures) {
       const b = builders[st.t];
       if (!b) continue;
       const mesh = b(st.a || {});
-      const h = island.heightAt(st.x, st.z);
-      mesh.position.set(st.x, h - 0.15, st.z);
+      const floatingBoat = st.t === 'boat' && def.water && !def.water.lava;
+      const h = floatingBoat ? def.water.y - 0.3 : island.heightAt(st.x, st.z);
+      mesh.position.set(st.x, h - (floatingBoat ? 0 : 0.15), st.z);
       if (st.ry !== undefined) mesh.rotation.y = st.ry;
       else mesh.lookAt(0, mesh.position.y, 0);
       island.group.add(mesh);
@@ -901,7 +971,7 @@ export class World {
 
     // Va chạm công trình (pagoda, house, statue, monument)
     for (const s of island.def.structures || []) {
-      const rMap = { pagoda: 3.1, house: 2.3, statue: 1.4, monument: 1.5 };
+      const rMap = { pagoda: 3.1, house: 2.3, houseGlb: 2.6, statue: 1.4, monument: 1.5 };
       const baseR = rMap[s.t];
       if (!baseR) continue;
       const sx = cx + s.x, sz = cz + s.z;

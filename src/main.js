@@ -7,6 +7,7 @@ import { setVolume, sfx } from './core/audio.js';
 import { vfx } from './gfx/vfx.js';
 import { nature } from './gfx/nature.js';
 import { World, ISLANDS } from './world/world.js';
+import { buildCityGlb } from './world/cityGlb.js';
 import { weather } from './world/weather.js';
 import { Player } from './entities/player.js';
 import { NPC } from './entities/npc.js';
@@ -51,9 +52,11 @@ const game = {
 };
 
 // nạp model GLB (Soldier/Fox/CesiumMan từ three.js examples + Khronos, CC0)
-assets.loadReady(['Soldier', 'Fox', 'CesiumMan', 'nam']).then(r => {
+assets.loadReady(['Soldier', 'Fox', 'CesiumMan', 'nam', 'home_a', 'home_b', 'tavern', 'market', 'tower_a']).then(r => {
   game.glbs = r;
   if (typeof stage !== 'undefined') stage.setGlbs(r);
+  // nhà cửa mọi đảo -> model GLB nhiều tầng (KayKit CC0); lỗi model vẫn có hộp fallback
+  buildCityGlb(world, r).catch(err => console.warn('city glb:', err?.message || err));
 });
 loadEnemyLib();
 setVolume(game.volume);
