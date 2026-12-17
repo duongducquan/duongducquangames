@@ -430,8 +430,9 @@ export class World {
   // hòn đảo linh nhỏ bay lơ lửng kèm thác đổ xuống hư không
   _makeIslets(island, def) {
     const rng = makeRng(def.seed * 71 + 17);
-    const n = def.radius >= 900 ? 3 : 1;
-    for (let i = 0; i < n; i++) {
+    // cụm đảo bay lớn — nhấp nhô, thác treo ngược (đảo to có 3 cụm)
+    const bigN = def.radius >= 900 ? 3 : 1;
+    for (let i = 0; i < bigN; i++) {
       const a = rng() * Math.PI * 2, r = def.radius * (0.35 + rng() * 0.3);
       const x = Math.cos(a) * r, z = Math.sin(a) * r;
       const g = new THREE.Group();
@@ -459,6 +460,32 @@ export class World {
       island.group.add(g);
       this.islets.push({ g, baseY, phase: rng() * Math.PI * 2, fall });
     }
+
+    // trường đảo bay nhỏ instanced — đại đảo ~100 hòn, đảo nhỏ 6-18
+    const n = def.radius >= 900 ? 100 : (def.radius >= 300 ? 18 : 6);
+    const cGeo = new THREE.CylinderGeometry(0.72, 0.5, 1.1, 9);
+    const rockI = new THREE.InstancedMesh(rockGeometry(), new THREE.MeshLambertMaterial({ vertexColors: true }), n);
+    const capI = new THREE.InstancedMesh(cGeo, new THREE.MeshLambertMaterial({ color: 0x6faa50 }), n);
+    const pineI = new THREE.InstancedMesh(treeGeometry('pine'), new THREE.MeshLambertMaterial({ vertexColors: true }), n);
+    for (let i = 0; i < n; i++) {
+      const a = rng() * Math.PI * 2, r = def.radius * (0.25 + rng() * 0.55);
+      const x = Math.cos(a) * r, z = Math.sin(a) * r;
+      const s = 2.6 + rng() * 4.2;
+      const y = island.heightAt(x, z) + 16 + rng() * 40;
+      const rot = rng() * Math.PI * 2;
+      const m = (px, py, pz, sx, sy, sz, ry) => new THREE.Matrix4().compose(
+        new THREE.Vector3(px, py, pz),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, 0)),
+        new THREE.Vector3(sx, sy, sz)
+      );
+      rockI.setMatrixAt(i, m(x, y, z, s, s * 1.6, s, rot));
+      capI.setMatrixAt(i, m(x, y + s * 0.62, z, s * 0.95, 1, s * 0.95, rot));
+      const ps = 1.4 + rng() * 1.2;
+      pineI.setMatrixAt(i, m(x, y + s * 0.62 + 0.5, z, ps, ps, ps, rng() * 6));
+      // vị trí đỉnh cho chim GLB đậu (nature.js gắn sau khi nạp model)
+      this.islets.push({ islandKey: def.key, x, y: y + s * 0.62 + 1.0, z });
+    }
+    island.group.add(rockI, capI, pineI);
   }
 
   // đường đá lát nối cổng -> chùa (nếu đảo có cả hai)
@@ -825,8 +852,9 @@ export class World {
       m.pts.position.y = Math.sin(this.time * m.speed) * 1.5;
     }
     if (this.cloudGroup) this.cloudGroup.rotation.y += dt * 0.004;
-    // đảo bay nhấp nhô + thác nhỏ chảy
+    // đảo bay nhấp nhô + thác nhỏ chảy (đảo nhỏ instanced đứng yên)
     for (const it of this.islets) {
+      if (!it.g) continue;
       it.g.position.y = it.baseY + Math.sin(this.time * 0.5 + it.phase) * 1.3;
       it.fall.userData.tick?.(dt, this.time);
     }

@@ -375,6 +375,24 @@ export class NatureSystem {
         this.groups.push({ obj: pack, island: key });
       }
     }
+    // chim GLB đậu trên đỉnh đảo bay (mỗi hòn thứ 4 một con)
+    if (picks.length) {
+      let pi = 0;
+      for (const spot of world.islets) {
+        if (!spot.islandKey || pi++ % 4 !== 0) continue;
+        const island = defs.get(spot.islandKey);
+        const glb = picks[Math.floor(Math.random() * picks.length)];
+        if (!island || !glb) continue;
+        const bird = glb.clone(true);
+        const box = new THREE.Box3().setFromObject(bird);
+        const size = new THREE.Vector3();
+        box.getSize(size);
+        bird.scale.setScalar(0.9 / Math.max(0.05, size.y));
+        bird.position.set(spot.x, spot.y, spot.z);
+        bird.rotation.y = Math.random() * Math.PI * 2;
+        island.group.add(bird);
+      }
+    }
     this.ready = true;
   }
 

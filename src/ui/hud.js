@@ -340,12 +340,22 @@ export class HUD {
     if (!list) return;
     const g = this.game;
     const active = g.quests.active.map(id => QUESTS[id]).filter(Boolean).slice(0, 3);
-    list.innerHTML = active.map(q => {
+    if (!active.length) {
+      const realm = g.player ? g.player.state.realm : 0;
+      const locked = ISLANDS.filter(i => i.req > realm).slice(0, 3);
+      const unlock = locked.map(i =>
+        `<div class="qo">🔒 ${i.icon} ${i.name} (Lv ${i.lvRange}) — cần cảnh giới <b style="color:#ffd24a">${REALMS[i.req].name}</b></div>`).join('');
+      return `<div class="q"><div class="qn">MỞ KHÓA ĐẢO MỚI</div>
+        ${unlock || '<div class="qo">Đã mở hết 8 đảo — thong thả ngao du!</div>'}
+        <div class="qo">→ Tu luyện: hạ yêu thú lấy linh nghiệm · tọa thiền (X) · dùng đan đột phá cảnh giới</div>
+        <div class="qo">→ Nói chuyện với NPC (E) để nhận nhiệm vụ thưởng thêm</div></div>`;
+    }
+    return active.map(q => {
       const prog = questProgress(g.quests, q.id);
       const objs = q.objectives.map((o, i) =>
         `<div class="qo ${prog[i] >= o.count ? 'done' : ''}">• ${o.text} (${Math.min(prog[i], o.count)}/${o.count})</div>`).join('');
       return `<div class="q"><div class="qn">${q.type === 'main' ? '【Chính】' : '【Phụ】'}${q.name}</div>${objs}</div>`;
-    }).join('') || '<div class="q"><div class="qo">Chưa có nhiệm vụ — hãy nói chuyện với NPC (E).</div></div>';
+    }).join('');
   }
 
   // ---------- dialogue ----------
