@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { GltfView } from './modelview.js';
 import { makeRng } from '../world/props.js';
 
 // ================= THÁC NƯỚC =================
@@ -110,7 +111,7 @@ export function waterfallMesh({ width = 8, height = 14, colorA = 0xbfe8ff, color
 }
 
 // ================= CHIM BAY =================
-const BIRD_FILES = ['Parrot', 'Flamingo', 'Stork'];
+const BIRD_FILES = ['Parrot', 'Flamingo', 'Stork', 'Fox'];
 let _birdGlbs = null;
 
 export async function loadBirdModels() {
@@ -221,6 +222,73 @@ export function butterflySwarm(center, { count = 10, range = 14, color = 0xffd0e
 }
 
 // ================= QUẢN LÝ NATURE =================
+// ================= CÁNH HOA & ĐÀN CÁO =================
+// Cánh hoa hồng bay lượn rồi rơi vòng lại quanh đảo — hiệu ứng tu tiên kinh điển
+function petalSwarm(island, { count = 130, range = 70 } = {}) {
+  const group = new THREE.Group();
+  const geo = new THREE.PlaneGeometry(0.22, 0.15);
+  const mat = new THREE.MeshBasicMaterial({ color: 0xffc0dc, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false });
+  const inst = new THREE.InstancedMesh(geo, mat, count);
+  const seeds = [];
+  for (let i = 0; i < count; i++) {
+    seeds.push({
+      a: Math.random() * Math.PI * 2, r: 4 + Math.random() * range,
+      y0: Math.random() * 12, sp: 0.15 + Math.random() * 0.3,
+      ph: Math.random() * Math.PI * 2, fall: 0.3 + Math.random() * 0.5
+    });
+  }
+  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler();
+  const S = new THREE.Vector3(1, 1, 1), P = new THREE.Vector3();
+  group.userData.tick = (dt, time) => {
+    for (let i = 0; i < count; i++) {
+      const s = seeds[i];
+      const a = s.a + time * s.sp * 0.4;
+      const x = Math.cos(a) * s.r, z = Math.sin(a) * s.r;
+      P.set(x, island.heightAt(x, z) + 0.8 + ((s.y0 + time * s.fall) % 11), z);
+      E.set(time * 1.3 + s.ph, a, time * 0.9);
+      Q.setFromEuler(E);
+      M.compose(P, Q, S);
+      inst.setMatrixAt(i, M);
+    }
+    inst.instanceMatrix.needsUpdate = true;
+  };
+  group.add(inst);
+  return group;
+}
+
+// Đàn cáo (Fox.glb) đi dạo vòng quanh khu trung tâm, bám đúng cao độ mặt đất
+function foxPack(island, { glb, count = 3, range = 30 } = {}) {
+  const group = new THREE.Group();
+  const foxes = [];
+  for (let i = 0; i < count; i++) {
+    let holder, view = null;
+    if (glb) {
+      view = new GltfView(glb, { height: 0.85 });
+      view.play('walk');
+      holder = view.group;
+    } else {
+      holder = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.ConeGeometry(0.22, 1.0, 5), new THREE.MeshLambertMaterial({ color: 0xc9743a }));
+      body.rotation.x = Math.PI / 2;
+      body.position.y = 0.4;
+      holder.add(body);
+    }
+    group.add(holder);
+    foxes.push({ holder, view, r: 8 + Math.random() * (range - 8), ph: Math.random() * Math.PI * 2, sp: 0.22 + Math.random() * 0.16, px: null, pz: null });
+  }
+  group.userData.tick = (dt, time) => {
+    for (const f of foxes) {
+      const a = f.ph + time * f.sp;
+      const x = Math.cos(a) * f.r, z = Math.sin(a) * f.r;
+      if (f.px !== null) f.holder.rotation.y = Math.atan2(x - f.px, z - f.pz);
+      f.px = x; f.pz = z;
+      f.holder.position.set(x, island.heightAt(x, z), z);
+      f.view?.update(dt);
+    }
+  };
+  return group;
+}
+
 export class NatureSystem {
   constructor() {
     this.groups = [];
@@ -230,7 +298,8 @@ export class NatureSystem {
 
   async init(world) {
     const glbs = await loadBirdModels();
-    const picks = Object.values(glbs).filter(Boolean);
+    const picks = ['Parrot', 'Flamingo', 'Stork'].map(n => glbs[n]).filter(Boolean);
+    const foxGlb = glbs.Fox || null;
     const defs = world.islands;
     for (const [key, island] of defs) {
       const def = island.def;
@@ -287,6 +356,20 @@ export class NatureSystem {
         bf.position.set(0, island.heightAt(0, 0) + 1, 0);
         island.group.add(bf);
         this.groups.push({ obj: bf, island: key });
+      }
+
+      // cánh hoa bay lượn rơi vòng lại — chất tu tiên
+      if (!isHot) {
+        const petals = petalSwarm(island, { count: 130, range: Math.min(85, def.radius * 0.15) });
+        island.group.add(petals);
+        this.groups.push({ obj: petals, island: key });
+      }
+
+      // đàn cáo rừng đi dạo quanh trung tâm đảo
+      if (foxGlb && !isHot && def.key !== 'mavuc') {
+        const pack = foxPack(island, { glb: foxGlb, count: 3, range: Math.min(46, def.radius * 0.09) });
+        island.group.add(pack);
+        this.groups.push({ obj: pack, island: key });
       }
     }
     this.ready = true;

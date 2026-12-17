@@ -483,6 +483,8 @@ export class HUD {
         <div class="set-row"><span>Âm lượng</span><input type="range" id="set-vol" min="0" max="100" value="${g.volume * 100}"></div>
         <div class="set-row"><span>Chất lượng đồ họa</span>
           <button class="btn small" id="set-q">${g.engine.quality === 'high' ? 'Cao' : 'Thấp'}</button></div>
+        <div class="set-row"><span>Quang hiệu (bloom)</span>
+          <button class="btn small" id="set-bloom">${g.engine.bloomPref ? 'Bật' : 'Tắt'}</button></div>
         <div class="set-row"><span>Hướng dẫn Tân Thủ</span><button class="btn small" id="set-tut">Xem lại [H]</button></div>
         <div class="set-row"><span>Lưu game</span><button class="btn small" id="set-save">Lưu ngay</button></div>
         <div class="set-row"><span>Về màn hình chính</span><button class="btn small" id="set-menu">Thoát</button></div>
@@ -506,6 +508,10 @@ export class HUD {
         const q = g.engine.quality === 'high' ? 'low' : 'high';
         g.engine.setQuality(q);
         e.target.textContent = q === 'high' ? 'Cao' : 'Thấp';
+      });
+      P.querySelector('#set-bloom').addEventListener('click', e => {
+        g.engine.setBloom(!g.engine.bloomPref);
+        e.target.textContent = g.engine.bloomPref ? 'Bật' : 'Tắt';
       });
       P.querySelector('#set-tut')?.addEventListener('click', () => { this.closePanel(); g.tutorial?.show(true); });
       P.querySelector('#pw-ok')?.addEventListener('click', () => {

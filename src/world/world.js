@@ -6,6 +6,25 @@ import {
   crystalCluster, lanternPost, brazier, herbMesh, oreMesh, portalMesh, chest, cloudPuff, makeRng
 } from './props.js';
 
+// vật liệu cỏ/hoa/lau lay theo gió — uTime được cập nhật trong world.update
+const _windMats = [];
+function windMat() {
+  const m = new THREE.MeshLambertMaterial({ vertexColors: true });
+  m.onBeforeCompile = sh => {
+    sh.uniforms.uTime = { value: 0 };
+    sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>',
+      `#include <begin_vertex>
+#ifdef USE_INSTANCING
+  float wp = float(gl_InstanceID) * 1.73;
+  float wa = max(0.0, transformed.y);
+  transformed.x += sin(uTime * 1.9 + wp) * 0.16 * wa;
+  transformed.z += cos(uTime * 1.4 + wp * 1.3) * 0.10 * wa;
+#endif`);
+    _windMats.push(sh.uniforms.uTime);
+  };
+  return m;
+}
+
 // ---------- định nghĩa 8 đảo ----------
 export const ISLANDS = [
   {
@@ -330,7 +349,7 @@ export class World {
     // cỏ + hoa + lau sậy instanced (trừ đảo ma vực / hoả)
     const barren = def.key === 'mavuc' || def.key === 'hoadiem';
     const scatter = (geo, count, minH = 0.4, scaleMax = 1, tint = null) => {
-      const inst = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }), count);
+      const inst = new THREE.InstancedMesh(geo, windMat(), count);
       let p = 0, g2 = 0;
       while (p < count && g2++ < count * 6) {
         const a = rng() * Math.PI * 2, r = Math.sqrt(rng()) * R * 0.92;
@@ -536,6 +555,7 @@ export class World {
 
   update(dt, playerPos) {
     this.time += dt;
+    for (const u of _windMats) u.value = this.time;
     const island = this.currentIsland();
     if (island) {
       if (island.water) {

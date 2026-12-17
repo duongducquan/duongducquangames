@@ -70,11 +70,12 @@ class Engine {
     }));
     this.scene.add(this.stars);
 
-    // hậu kỳ: bloom (tắt mặc định để tránh lỗi màn hình đen trên một số GPU/driver, bật khi cần)
+    // hậu kỳ: bloom — bật mặc định cho chất điện ảnh, tắt trong Cài đặt nếu GPU yếu
+    this.bloomPref = localStorage.getItem('bloom') !== '0';
     this.composer = new EffectComposer(this.renderer);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     this.bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.35, 0.5, 0.9);
-    this.bloomPass.enabled = false;
+    this.bloomPass.enabled = this.bloomPref;
     this.composer.addPass(this.bloomPass);
     this.composer.addPass(new OutputPass());
 
@@ -124,8 +125,14 @@ class Engine {
     this.renderer.setPixelRatio(q === 'high' ? Math.min(devicePixelRatio, 1.5) : 1);
     this.renderer.shadowMap.enabled = q === 'high';
     this.sun.castShadow = q === 'high';
-    this.bloomPass.enabled = false;
+    this.bloomPass.enabled = this.bloomPref && q === 'high';
     this.scene.traverse(o => { if (o.material) o.material.needsUpdate = true; });
+  }
+
+  setBloom(on) {
+    this.bloomPref = on;
+    localStorage.setItem('bloom', on ? '1' : '0');
+    this.bloomPass.enabled = on && this.quality === 'high';
   }
 
   onTick(cb) { this.ticks.push(cb); }
