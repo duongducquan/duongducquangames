@@ -281,7 +281,7 @@ export class World {
   }
 
   build(scene) {
-    const ringR = 3200; // đủ xa để đảo lớn (bán kính 1800) không chạm đảo láng giềng
+    const ringR = 4200; // đủ xa để đại đảo (bán kính 2600) không đè tâm đảo láng giềng
     // gán tâm trước cho tất cả đảo — cổng cần center của đảo láng giềng
     ISLANDS.forEach((def, i) => {
       const ang = (i / ISLANDS.length) * Math.PI * 2;
