@@ -1,0 +1,442 @@
+import './style.css';
+import * as THREE from 'three';
+import { engine } from './core/engine.js';
+import { input } from './core/input.js';
+import { saveGame, loadGame } from './core/save.js';
+import { setVolume, sfx } from './core/audio.js';
+import { vfx } from './gfx/vfx.js';
+import { World, ISLANDS } from './world/world.js';
+import { Player } from './entities/player.js';
+import { NPC } from './entities/npc.js';
+import { Enemy } from './entities/enemy.js';
+import { ITEMS } from './systems/items.js';
+import { QUESTS, newQuestState, bump, isComplete } from './systems/quests.js';
+import { HUD } from './ui/hud.js';
+import { PreviewStage } from './ui/preview.js';
+import { MenuScreen } from './ui/menu.js';
+import { CreationScreen } from './ui/creation.js';
+
+const REALM_NAMES = ['Luyện Khí', 'Trúc Cơ', 'Kim Đan', 'Nguyên Anh', 'Hóa Thần', 'Luyện Hư', 'Hợp Thể', 'Đại Thừa', 'Độ Kiếp', 'Tiên Nhân'];
+
+// ---------- nền tảng ----------
+engine.init(document.querySelector('#app'));
+engine.setSky('#7fb4e0', '#e8f4ee', 0xcfe3d8, 0.0026);
+engine.setShadowFocus(new THREE.Vector3(0, 0, 0));
+
+const world = new World();
+world.build(engine.scene);
+
+const game = {
+  engine, scene: engine.scene, world, vfx, ITEMS, QUESTS,
+  player: null, npcs: [], enemies: [],
+  quests: newQuestState(),
+  cameraYaw: Math.PI, camPitch: 0.35, camDist: 7.5, camSnap: false,
+  volume: 0.5, state: 'menu', autosaveT: 20, trackerT: 0, shadowT: 0,
+  hud: null, createdIslands: new Set()
+};
+setVolume(game.volume);
+
+// ---------- hành động game mà các module gọi ngược về ----------
+game.addItem = (id, n = 1) => {
+  const it = ITEMS[id];
+  if (it?.gives) {
+    for (const [gid, gc] of Object.entries(it.gives)) game.addItem(gid, gc);
+    game.hud.toast(`Nhận được ${it.name}`);
+    return;
+  }
+  game.player.inventory[id] = (game.player.inventory[id] || 0) + n;
+  game.hud.toast(`Nhận được ${it?.name || id} ×${n}`);
+};
+
+game.tryInteract = () => {
+  const p = game.player;
+  if (!p || p.dead) return;
+  let bestN = null, bd = 5 * 5;
+  for (const n of game.npcs) {
+    if (n.islandKey !== world.currentKey || n.dead) continue;
+    const d = n.dist2To(p.pos);
+    if (d < bd) { bd = d; bestN = n; }
+  }
+  if (bestN) {
+    sfx('quest');
+    game.hud.openDialogue(bestN, bestN.dialogue(game));
+    return;
+  }
+  const it = world.interactablesNear(p.pos, 4.5);
+  if (!it) return;
+  it.taken = true;
+  it.mesh.visible = false;
+  if (it.kind !== 'chest') it.respawn = 45;
+  game.addItem(it.itemId, 1);
+  sfx('pickup');
+  if (it.kind !== 'chest') {
+    bump(game.quests, 'collect', it.itemId, 1, msg => game.hud.toast(msg, 'gold'));
+    game.hud.refreshTracker();
+  }
+};
+
+game.damageEnemy = (e, dmg, color = 0xffffff) => {
+  if (e.dead || e.respawn > 0) return;
+  const real = e.takeDamage(dmg, game);
+  game.hud.float(e.pos, '-' + real, dmg > game.player.atk * 2.2 ? 'crit' : '');
+  vfx.burst(e.pos.clone().setY(e.pos.y + 1.2), { color, count: 8, speed: 3, size: 0.28, life: 0.35 });
+  if (e.boss && !e.dead) game.hud.bossBar(e.name, e.hp / e.maxHp);
+};
+
+game.onEnemyKilled = (e) => {
+  bump(game.quests, 'kill', e.typeKey, 1, msg => game.hud.toast(msg, 'gold'));
+  bump(game.quests, 'boss', e.typeKey, 1, msg => game.hud.toast(msg, 'gold'));
+  game.hud.refreshTracker();
+  if (e.typeKey === 'thien_tuong') {
+    game.hud.victoryScreen(() => document.querySelector('#victory-screen')?.remove());
+  }
+};
+
+game.availableQuestsFor = (npcId) => {
+  for (const q of Object.values(QUESTS)) {
+    if (q.giver !== npcId) continue;
+    if (game.quests.active.includes(q.id) || game.quests.done.includes(q.id)) continue;
+    const prev = Object.values(QUESTS).find(pq => pq.next === q.id);
+    if (prev && !game.quests.done.includes(prev.id)) continue;
+    return q;
+  }
+  return null;
+};
+
+game.isQuestComplete = (q) => isComplete(game.quests, q);
+
+game.npcName = (id) => {
+  for (const isl of ISLANDS) {
+    const n = isl.npcs.find(x => x.id === id);
+    if (n) return n.name;
+  }
+  return id;
+};
+
+const SHOPS = {
+  mo_tieu_thu: ['hoi_nguyen_dan', 'huy_linh_dan', 'bu_doi', 'them_y', 'pho_canh_dan'],
+  luyen_dan_su: ['hoi_nguyen_dan', 'huy_linh_dan', 'hoa_hanh_dan', 'bang_hanh_dan', 'pho_canh_dan', 'kim_dan_dan'],
+  kiem_nu: ['thanh_kiem', 'hap_ky_y', 'hoi_nguyen_dan', 'huy_linh_dan', 'kim_dan_dan'],
+  yen_vi: ['hoi_nguyen_dan', 'huy_linh_dan', 'hoa_hanh_dan', 'kim_dan_dan', 'nguyen_anh_dan'],
+  hiep_thuong_bang: ['bang_hanh_dan', 'hanc_quang_kiem', 'nguyen_anh_dan', 'hoa_than_dan', 'hoi_nguyen_dan'],
+  xa_my: ['huy_linh_dan', 'ma_hanh_dan', 'long_cang_thuong', 'tuyet_vu_phan', 'luyen_hu_dan'],
+  ma_nu: ['ma_hanh_dan', 'hoa_than_dan', 'hop_the_dan', 'dai_thua_dan', 'hoi_nguyen_dan'],
+  tien_tong: ['thien_cung_kiem', 'thien_cang_giap', 'hop_the_dan', 'do_kiep_dan', 'tien_qua']
+};
+game.shopStock = (npcId) => SHOPS[npcId] || ['hoi_nguyen_dan'];
+
+game.buyItem = (id) => {
+  const it = ITEMS[id];
+  if (!it) return;
+  if (game.player.gold < it.price) { game.hud.toast('Không đủ linh thạch!'); return; }
+  game.player.gold -= it.price;
+  game.addItem(id, 1);
+  sfx('coin');
+  game.hud.updateBars(game.player);
+};
+
+game.itemAction = (act, id) => {
+  const p = game.player, it = ITEMS[id];
+  if (!it || !(p.inventory[id] > 0)) return;
+  if (act === 'use') {
+    if (!it.use) { game.hud.toast('Vật phẩm này không dùng trực tiếp được.'); return; }
+    p.usePill(id);
+    p.inventory[id]--;
+    game.hud.toast(`Đã dùng ${it.name}`);
+    vfx.burst(p.pos.clone().setY(p.pos.y + 1.2), { color: 0x8fe0a0, count: 16, speed: 3, size: 0.3, life: 0.6 });
+  } else if (act === 'equip') {
+    p.equipment[it.type] = id;
+    p.refreshStats();
+    game.hud.toast(`Đã trang bị ${it.name}`, 'gold');
+    sfx('coin');
+  } else if (act === 'sell') {
+    if (!game.hud.shopNpc) return;
+    if (p.equipment.weapon === id || p.equipment.armor === id) { game.hud.toast('Đang mặc trên người, không bán được!'); return; }
+    const price = Math.floor((it.price || 0) * 0.4);
+    p.gold += price;
+    p.inventory[id]--;
+    sfx('coin');
+    game.hud.toast(`Bán ${it.name} +${price} linh thạch`);
+  }
+  game.hud.updateBars(p);
+};
+
+game.dialogueAction = (npc, opt) => {
+  if (opt.act === 'close') { game.hud.closeDialogue(); return; }
+  if (opt.act === 'shop') { game.hud.closeDialogue(); game.hud.openShop(npc); return; }
+  if (opt.act === 'accept') {
+    game.quests.active.push(opt.quest);
+    game.quests.progress[opt.quest] = QUESTS[opt.quest].objectives.map(() => 0);
+    sfx('quest');
+    game.hud.toast(`Nhận nhiệm vụ: ${QUESTS[opt.quest].name}`, 'gold');
+    game.hud.closeDialogue();
+    game.hud.refreshTracker();
+    return;
+  }
+  if (opt.act === 'turnin') {
+    const q = QUESTS[opt.quest];
+    game.quests.active = game.quests.active.filter(x => x !== opt.quest);
+    game.quests.done.push(opt.quest);
+    game.player.gainXp(q.rewardXp);
+    game.player.gold += q.rewardGold;
+    for (const [id, n] of Object.entries(q.rewardItems || {})) game.addItem(id, n);
+    sfx('coin');
+    game.hud.toast(`Hoàn thành "${q.name}": +${q.rewardXp} linh nghiệm, +${q.rewardGold} linh thạch`, 'gold');
+    game.hud.closeDialogue();
+    game.hud.refreshTracker();
+    const nextQ = game.availableQuestsFor(npc.def.id);
+    if (nextQ) game.hud.openDialogue(npc, npc.dialogue(game));
+  }
+};
+
+game.saveNow = () => { if (game.player) saveGame(game.player.serialize()); };
+
+game.onPlayerDeath = () => {
+  game.hud.deathScreen(true, () => {
+    const p = game.player;
+    p.dead = false;
+    p.hp = p.maxHp * 0.5;
+    p.mp = p.maxMp * 0.5;
+    const isl = world.islands.get(p.islandKey);
+    p.pos.set(isl.def.center.x, 0, isl.def.center.z + 20);
+    p.pos.y = world.heightAt(p.pos.x, p.pos.z) + 1;
+    p.vel.set(0, 0, 0);
+    p.view.play('idle', 0.2);
+    game.hud.deathScreen(false);
+    game.hud.toast('Hồi sinh tại đàn tế trên đảo', 'gold');
+  }, () => {
+    game.hud.deathScreen(false);
+    game.backToMenu();
+  });
+};
+
+game.backToMenu = () => {
+  game.saveNow();
+  game.hud.deathScreen(false);
+  game.hud.closeDialogue();
+  game.hud.destroy();
+  game.hud = null;
+  for (const n of game.npcs) game.scene.remove(n.view.group);
+  for (const e of game.enemies) game.scene.remove(e.view.group);
+  game.npcs = [];
+  game.enemies = [];
+  game.createdIslands.clear();
+  if (game.player) {
+    game.scene.remove(game.player.view.group);
+    game.scene.remove(game.player.swordMount);
+    game.player = null;
+  }
+  vfx.clear();
+  world.currentKey = null;
+  game.state = 'menu';
+  stage.active = true;
+  stage.setMode('menu');
+  stage.setLook(stage.defaultLook());
+  menu.show();
+};
+
+// ---------- đảo & cổng ----------
+function spawnIsland(key) {
+  if (game.createdIslands.has(key)) return;
+  game.createdIslands.add(key);
+  const def = ISLANDS.find(d => d.key === key);
+  const isl = world.islands.get(key);
+  for (const nd of def.npcs) {
+    game.npcs.push(new NPC(game, { ...nd, islandKey: key }, isl.def.center));
+  }
+  for (const zone of def.enemies) {
+    for (let i = 0; i < zone.count; i++) {
+      const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * zone.r;
+      const wx = zone.x + Math.cos(a) * r + isl.def.center.x;
+      const wz = zone.z + Math.sin(a) * r + isl.def.center.z;
+      const en = new Enemy(game, zone.type, wx, wz, zone.boss);
+      en.islandKey = key;
+      en.pos.y = world.heightAt(wx, wz);
+      game.enemies.push(en);
+    }
+  }
+}
+
+function switchTo(key) {
+  world.currentKey = key;
+  world.setVisibility(key);
+  world.applyEnv(key);
+  spawnIsland(key);
+  if (game.player) game.player.islandKey = key;
+}
+
+world.onPortal = (portal) => {
+  if (game.state !== 'playing' || !game.player) return;
+  const p = game.player;
+  if (p.state.realm < portal.req) {
+    game.hud.toast(`Cổng chặn đường: cần đạt cảnh giới ${REALM_NAMES[portal.req]}`);
+    const dir = new THREE.Vector3(p.pos.x - portal.pos.x, 0, p.pos.z - portal.pos.z).normalize();
+    p.pos.addScaledVector(dir, 2.5);
+    return;
+  }
+  game.state = 'transitioning';
+  sfx('portal');
+  game.hud.fade.classList.add('on');
+  const fromKey = world.currentKey;
+  setTimeout(() => {
+    const dest = world.islands.get(portal.to);
+    const back = world.portals.find(pp => pp.islandKey === portal.to && pp.to === fromKey);
+    let px, pz;
+    if (back) {
+      const dirIn = new THREE.Vector3(dest.def.center.x - back.pos.x, 0, dest.def.center.z - back.pos.z).normalize();
+      px = back.pos.x + dirIn.x * 7;
+      pz = back.pos.z + dirIn.z * 7;
+    } else { px = dest.def.center.x; pz = dest.def.center.z; }
+    p.pos.set(px, world.heightAt(px, pz) + 1, pz);
+    switchTo(portal.to);
+    game.cameraYaw += Math.PI;
+    game.camSnap = true;
+    game.state = 'playing';
+    game.hud.toast(dest.def.icon + ' ' + dest.def.name, 'gold');
+    setTimeout(() => game.hud.fade.classList.remove('on'), 150);
+  }, 550);
+};
+
+// ---------- camera thứ ba ----------
+function updateCamera(dt) {
+  const p = game.player;
+  game.cameraYaw -= input.mouseDX * 0.0026;
+  game.camPitch = Math.max(-0.15, Math.min(1.25, game.camPitch + input.mouseDY * 0.0022));
+  game.camDist = Math.max(3.5, Math.min(14, game.camDist + input.wheel * 0.004));
+  const target = p.pos.clone();
+  target.y += 1.6;
+  const cp = Math.cos(game.camPitch), sp = Math.sin(game.camPitch);
+  const camPos = target.clone().add(
+    new THREE.Vector3(Math.sin(game.cameraYaw) * cp, sp, Math.cos(game.cameraYaw) * cp).multiplyScalar(game.camDist)
+  );
+  const gh = world.heightAt(camPos.x, camPos.z);
+  if (gh > -Infinity && camPos.y < gh + 0.6) camPos.y = gh + 0.6;
+  if (game.camSnap) {
+    engine.camera.position.copy(camPos);
+    game.camSnap = false;
+  } else {
+    engine.camera.position.lerp(camPos, Math.min(1, dt * 14));
+  }
+  engine.camera.lookAt(target);
+}
+
+// ---------- HUD mỗi frame ----------
+function updateHud(dt) {
+  const p = game.player;
+  game.hud.updateBars(p);
+  game.hud.updateMinimap(game, dt);
+  game.trackerT -= dt;
+  if (game.trackerT <= 0) { game.trackerT = 0.6; game.hud.refreshTracker(); }
+  game.shadowT -= dt;
+  if (game.shadowT <= 0) { game.shadowT = 0.3; engine.setShadowFocus(p.pos); }
+  // gợi ý tương tác
+  let label = null;
+  let bn = null, bd = 5 * 5;
+  for (const n of game.npcs) {
+    if (n.islandKey !== world.currentKey) continue;
+    const d = n.dist2To(p.pos);
+    if (d < bd) { bd = d; bn = n; }
+  }
+  if (bn) label = `<b>E</b> — ${bn.role === 'shop' ? 'Giao dịch với' : 'Trò chuyện với'} ${bn.name}`;
+  else {
+    const it = world.interactablesNear(p.pos, 4.5);
+    if (it) label = `<b>E</b> — ${it.kind === 'chest' ? 'Mở ' : it.kind === 'herb' ? 'Hái ' : 'Đào '}${it.label}`;
+  }
+  game.hud.prompt(label);
+  // khóa input khi đang mở giao diện
+  const dlgOpen = !document.querySelector('#dialogue-box')?.classList.contains('hidden');
+  input.enabled = game.hud.openPanelName === null && !dlgOpen;
+}
+
+// ---------- vòng lặp chính ----------
+let time = 0;
+engine.onTick(dt => {
+  time += dt;
+  if (game.state === 'menu' || game.state === 'creation') {
+    stage.update(dt, time);
+    input.endFrame();
+    return;
+  }
+  if (game.state !== 'playing') { vfx.update(dt); input.endFrame(); return; }
+  const p = game.player;
+  world.update(dt, p.pos);
+  p.update(dt);
+  for (const n of game.npcs) if (n.islandKey === world.currentKey) n.update(dt, p.pos);
+  for (const e of game.enemies) if (e.islandKey === world.currentKey) e.update(dt, p);
+  vfx.update(dt);
+  updateCamera(dt);
+  updateHud(dt);
+  game.autosaveT -= dt;
+  if (game.autosaveT <= 0) { game.autosaveT = 20; game.saveNow(); }
+  input.endFrame();
+});
+
+// ---------- ESC / khóa chuột ----------
+input.onEscape = () => {
+  if (game.state !== 'playing' || !game.hud) return;
+  const dlg = document.querySelector('#dialogue-box');
+  if (dlg && !dlg.classList.contains('hidden')) { game.hud.closeDialogue(); return; }
+  game.hud.togglePanel('settings');
+};
+
+input.onLockChange = (locked) => {
+  if (game.state !== 'playing' || !game.hud) return;
+  const dlg = document.querySelector('#dialogue-box');
+  const uiOpen = game.hud.openPanelName !== null || (dlg && !dlg.classList.contains('hidden'));
+  if (!locked && !uiOpen) game.hud.centerHint('Nhấp vào màn hình để khóa chuột · WASD di chuyển · Chuột trái tấn công');
+  else game.hud.centerHint(null);
+};
+
+addEventListener('mousedown', e => {
+  if (game.state !== 'playing' || input.locked || !game.hud) return;
+  if (e.target.closest('#hud, .panel, #dialogue-box, #death-screen, #victory-screen')) return;
+  input.requestLock();
+});
+
+// ---------- các màn hình ----------
+function startGame(look, name, saved) {
+  menu.hide();
+  creation.hide();
+  stage.active = false;
+  game.quests = saved?.quests || newQuestState();
+  game.player = new Player(game, saved?.look || look, saved);
+  game.player.name = saved?.name || name;
+  if (!saved) {
+    const isl = world.islands.get('tantu');
+    const px = isl.def.center.x, pz = isl.def.center.z + 38;
+    game.player.pos.set(px, world.heightAt(px, pz) + 1.5, pz);
+    game.player.islandKey = 'tantu';
+  } else {
+    game.player.islandKey = saved.island || 'tantu';
+  }
+  game.hud = new HUD();
+  game.hud.build(game);
+  switchTo(game.player.islandKey);
+  game.cameraYaw = Math.PI;
+  game.camPitch = 0.35;
+  game.camSnap = true;
+  game.state = 'playing';
+  game.autosaveT = 20;
+  game.hud.toast(`Chào mừng, ${game.player.name}!`, 'gold');
+  game.hud.centerHint('Nhấp vào màn hình để khóa chuột · WASD di chuyển · E tương tác');
+  setTimeout(() => game.hud?.centerHint(null), 5000);
+}
+
+const stage = new PreviewStage();
+const creation = new CreationScreen(stage, (look, name) => {
+  startGame(look, name, null);
+});
+const menu = new MenuScreen(
+  () => {
+    game.state = 'creation';
+    menu.hide();
+    creation.show();
+  },
+  () => {
+    const s = loadGame();
+    if (s) startGame(null, null, s);
+  }
+);
+menu.show();
+
+engine.start();

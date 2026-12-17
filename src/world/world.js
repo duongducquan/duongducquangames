@@ -1,238 +1,553 @@
 import * as THREE from 'three';
 import { engine } from '../core/engine.js';
-import { ISLAND_DEFS, makeIsland } from './terrain.js';
-import { makeTree, makeRock, makePagoda, makePortal, makeHerb } from './props.js';
-import { weatherSystem } from './weather.js';
+import { makeIsland } from './terrain.js';
+import {
+  treeGeometry, rockGeometry, pagoda, gate, house, statue, monument, spike,
+  crystalCluster, lanternPost, brazier, herbMesh, oreMesh, portalMesh, chest, cloudPuff, makeRng
+} from './props.js';
 
-class WorldManager {
+// ---------- định nghĩa 8 đảo ----------
+export const ISLANDS = [
+  {
+    key: 'tantu', name: 'Đảo Tân Thủ', icon: '🌿', lvRange: '1-3', req: 0,
+    radius: 140, heightScale: 26, seed: 11, y: 0,
+    palette: { low: 0x5e8c4a, mid: 0x74a35a, high: 0xb0a888, cliff: 0x7a7468 },
+    sky: { top: '#7fb4e0', bottom: '#e8f4ee', fog: 0xcfe3d8, fogD: 0.0026, sun: 0xfff2d8, hemiSky: 0xcfe8ff },
+    trees: [['bamboo', 90], ['pine', 50]], rockCount: 40,
+    water: { y: -1.2, color: 0x3f7fbf, opacity: 0.65 },
+    structures: [
+      { t: 'pagoda', x: 0, z: -30, a: { levels: 2, wallColor: 0xc9b490, roofColor: 0x4a5a6a, trimColor: 0xd8b04a, scale: 1.3 } },
+      { t: 'gate', x: 0, z: 10, ry: 0, a: {} },
+      { t: 'house', x: -18, z: -14, a: {} },
+      { t: 'house', x: 20, z: -18, a: { w: 3.4 } },
+      { t: 'house', x: 26, z: 8, a: {} },
+      { t: 'house', x: -26, z: 6, a: { wall: 0xb8a488 } },
+      { t: 'lanternPost', x: -8, z: 2, a: {} },
+      { t: 'lanternPost', x: 8, z: 2, a: {} },
+      { t: 'brazier', x: 0, z: -18, a: {} }
+    ],
+    npcs: [
+      { id: 'thon_truong', name: 'Thôn Trưởng Trần', role: 'quest', x: 4, z: -24, look: { hair: 'bun', robeColor: 0x8a6a4a, weapon: 'none' } },
+      { id: 'mo_tieu_thu', name: 'Mạc Tiểu Thư', role: 'shop', x: -12, z: 2, look: { gender: 'female', hair: 'long', robeColor: 0xc06a7a, weapon: 'fan' } },
+      { id: 'lao_tieu', name: 'Lão Tiều Phu', role: 'quest', x: 30, z: 30, look: { hair: 'short', robeColor: 0x6a6a52, weapon: 'none' } }
+    ],
+    enemies: [
+      { type: 'so_dao', count: 6, x: -45, z: 40, r: 28 },
+      { type: 'hoang_lang', count: 5, x: 48, z: -38, r: 30 }
+    ],
+    gather: [{ item: 'linh_thao', kind: 'herb', color: 0x7fe0a0, count: 10 }, { item: 'thiet_khoang', kind: 'ore', color: 0x98a8b8, count: 6 }],
+    chests: [{ x: -60, z: -55, itemId: 'hoi_nguyen_dan_x3' }]
+  },
+  {
+    key: 'thanhvan', name: 'Đảo Thanh Vân', icon: '⛰️', lvRange: '4-8', req: 0,
+    radius: 165, heightScale: 60, seed: 22, y: 14, peak: true, peakR: 70, peakH: 46,
+    palette: { low: 0x4a7a52, mid: 0x5a8a62, high: 0xc8d4dc, cliff: 0x6a7480 },
+    sky: { top: '#6a9cc8', bottom: '#e4f0ea', fog: 0xc2d8d4, fogD: 0.0032, sun: 0xf4ead0, hemiSky: 0xc4dcf0 },
+    trees: [['pine', 120], ['bamboo', 60]], rockCount: 55,
+    structures: [
+      { t: 'pagoda', x: 0, z: -40, a: { levels: 4, wallColor: 0xd8ccb4, roofColor: 0x3a5a4a, trimColor: 0xd8b04a, scale: 2.2 } },
+      { t: 'gate', x: 0, z: -8, ry: 0, a: { scale: 1.4 } },
+      { t: 'gate', x: 0, z: 24, ry: 0, a: { scale: 1.2, color: 0x2a4a3a } },
+      { t: 'statue', x: -14, z: -28, a: { scale: 1.4 } },
+      { t: 'statue', x: 14, z: -28, a: { scale: 1.4 } },
+      { t: 'lanternPost', x: -10, z: -12, a: {} },
+      { t: 'lanternPost', x: 10, z: -12, a: {} },
+      { t: 'house', x: -30, z: -20, a: { wall: 0xd8ccb4, roof: 0x3a5a4a } },
+      { t: 'house', x: 30, z: -20, a: { wall: 0xd8ccb4, roof: 0x3a5a4a } }
+    ],
+    npcs: [
+      { id: 'chuong_mon', name: 'Chưởng Môn Thanh Vân', role: 'quest', x: 0, z: -50, look: { hair: 'bun', robeColor: 0x3a5a6a, weapon: 'staff' } },
+      { id: 'truco_diem', name: 'Trúc Diệp Tiên Tử', role: 'quest', x: 22, z: -10, look: { gender: 'female', hair: 'ponytail', robeColor: 0x5a8a5a, weapon: 'sword' } },
+      { id: 'luyen_dan_su', name: 'Luyện Đan Sư Cổ', role: 'shop', x: -24, z: 4, look: { hair: 'bald', robeColor: 0x7a5a3a, weapon: 'none' } }
+    ],
+    enemies: [
+      { type: 'lam_oa', count: 6, x: -55, z: 45, r: 32 },
+      { type: 'doc_chau', count: 5, x: 55, z: 40, r: 30 },
+      { type: 'son_toc', count: 4, x: 0, z: 60, r: 26 }
+    ],
+    gather: [{ item: 'linh_thao', kind: 'herb', color: 0x8fe0c0, count: 12 }, { item: 'tinh_tiep', kind: 'ore', color: 0xa8c8e8, count: 7 }],
+    chests: [{ x: 62, z: -58, itemId: 'pho_canh_dan' }]
+  },
+  {
+    key: 'kiemtien', name: 'Đảo Kiếm Tiên', icon: '⚔️', lvRange: '9-13', req: 1,
+    radius: 150, heightScale: 52, seed: 33, y: 30, peak: true, peakR: 60, peakH: 30,
+    palette: { low: 0x6a7a72, mid: 0x7a8a80, high: 0xc4ccd0, cliff: 0x545c60 },
+    sky: { top: '#8aa8c8', bottom: '#e8ecf2', fog: 0xc8d4de, fogD: 0.0028, sun: 0xe8f0ff, hemiSky: 0xb8cce0 },
+    trees: [['dead', 40], ['pine', 30]], rockCount: 70,
+    structures: [
+      { t: 'monument', x: 0, z: -20, a: { height: 9 } },
+      { t: 'monument', x: -14, z: -12, ry: 0.4, a: { height: 6 } },
+      { t: 'monument', x: 14, z: -12, ry: -0.4, a: { height: 6 } },
+      { t: 'monument', x: 0, z: 26, ry: 0.2, a: { height: 5 } },
+      { t: 'gate', x: 0, z: 44, ry: Math.PI, a: { color: 0x3a4454 } },
+      { t: 'statue', x: -22, z: 8, a: { scale: 1.2 } },
+      { t: 'statue', x: 22, z: 8, a: { scale: 1.2 } },
+      { t: 'brazier', x: -8, z: -28, a: {} },
+      { t: 'brazier', x: 8, z: -28, a: {} }
+    ],
+    npcs: [
+      { id: 'kiem_ton', name: 'Kiếm Tôn Cô Cô', role: 'quest', x: 0, z: -32, look: { gender: 'female', hair: 'ponytail', robeColor: 0xc8d4e4, weapon: 'sword' } },
+      { id: 'kiem_nu', name: 'Đệ Tử Kiếm Môn', role: 'shop', x: 18, z: -2, look: { hair: 'short', robeColor: 0x6a7a8a, weapon: 'sword' } }
+    ],
+    enemies: [
+      { type: 'kiem_loi', count: 6, x: -50, z: -40, r: 32 },
+      { type: 'kiem_loi', count: 5, x: 52, z: 30, r: 30 },
+      { type: 'phong_ien', count: 4, x: 0, z: 62, r: 26 }
+    ],
+    gather: [{ item: 'tinh_tiep', kind: 'ore', color: 0xb8d0f0, count: 9 }, { item: 'kiem_thao', kind: 'herb', color: 0xa0e8f0, count: 8 }],
+    chests: [{ x: -64, z: 48, itemId: 'kiem_phap_tru' }]
+  },
+  {
+    key: 'hoadiem', name: 'Đảo Hỏa Diệm', icon: '🌋', lvRange: '14-18', req: 2,
+    radius: 160, heightScale: 66, seed: 44, y: 10, peak: true, peakR: 75, peakH: 58,
+    palette: { low: 0x4a3a36, mid: 0x5a4640, high: 0x7a5a4a, cliff: 0x33262a },
+    sky: { top: '#5a3a3a', bottom: '#e0956a', fog: 0xc08868, fogD: 0.0034, sun: 0xffc890, hemiSky: 0xe8a880 },
+    trees: [['dead', 55]], rockCount: 60,
+    water: { y: -0.8, color: 0xff5a2c, opacity: 0.85, lava: true },
+    structures: [
+      { t: 'brazier', x: -10, z: -18, a: { color: 0xff5a2c } },
+      { t: 'brazier', x: 10, z: -18, a: { color: 0xff5a2c } },
+      { t: 'spike', x: -34, z: 20, a: { height: 9, color: 0x2e2226 } },
+      { t: 'spike', x: 30, z: 26, a: { height: 11, color: 0x2e2226 } },
+      { t: 'gate', x: 0, z: 40, ry: Math.PI, a: { color: 0x3a2a26, trim: 0xc86a2c } },
+      { t: 'crystal', x: 44, z: -30, a: { color: 0xff8a4c } },
+      { t: 'crystal', x: -46, z: -34, a: { color: 0xff8a4c } }
+    ],
+    npcs: [
+      { id: 'hoa_lao', name: 'Hỏa Lão Quái', role: 'quest', x: 6, z: -26, look: { hair: 'short', robeColor: 0x8a3a2a, weapon: 'none', skinColor: 0xd8a078 } },
+      { id: 'yen_vi', name: 'Yên Nhi Vũ Sư', role: 'shop', x: -20, z: 4, look: { gender: 'female', hair: 'bun', robeColor: 0xc86a3a, weapon: 'fan' } }
+    ],
+    enemies: [
+      { type: 'hoa_hau', count: 6, x: -50, z: 40, r: 34 },
+      { type: 'dien_yen', count: 5, x: 48, z: -44, r: 30 },
+      { type: 'hoa_ky_lan', count: 1, boss: true, x: 0, z: -60, r: 10 }
+    ],
+    gather: [{ item: 'hoa_lien_tinh', kind: 'herb', color: 0xffa060, count: 9 }, { item: 'hoa_thach', kind: 'ore', color: 0xff7a4c, count: 7 }],
+    chests: [{ x: 58, z: 52, itemId: 'hoa_dan_x3' }]
+  },
+  {
+    key: 'bangphach', name: 'Đảo Băng Phách', icon: '❄️', lvRange: '19-23', req: 3,
+    radius: 160, heightScale: 58, seed: 55, y: 22,
+    palette: { low: 0xd8e4ec, mid: 0xe8f0f4, high: 0xffffff, cliff: 0x9ab4c8 },
+    sky: { top: '#8ab4d8', bottom: '#f0f8ff', fog: 0xdceaf4, fogD: 0.003, sun: 0xf0f8ff, hemiSky: 0xd0e8ff },
+    trees: [['pineSnow', 110], ['crystalTree', 25]], rockCount: 45,
+    structures: [
+      { t: 'pagoda', x: 0, z: -36, a: { levels: 3, wallColor: 0xe8f0f6, roofColor: 0x6a9ac8, trimColor: 0xb8d8f0, scale: 2.0 } },
+      { t: 'gate', x: 0, z: -6, ry: 0, a: { scale: 1.3, color: 0x4a6a8a, trim: 0xb8d8f0 } },
+      { t: 'statue', x: -16, z: -24, a: { scale: 1.3 } },
+      { t: 'statue', x: 16, z: -24, a: { scale: 1.3 } },
+      { t: 'crystal', x: 40, z: 30, a: { color: 0x9fd8ff } },
+      { t: 'crystal', x: -42, z: 36, a: { color: 0x9fd8ff } },
+      { t: 'crystal', x: 0, z: 50, a: { color: 0xbfe8ff } }
+    ],
+    npcs: [
+      { id: 'bang_tien_co', name: 'Băng Tiên Cô', role: 'quest', x: 0, z: -46, look: { gender: 'female', hair: 'long', robeColor: 0xbfe0f4, weapon: 'sword' } },
+      { id: 'hiep_thuong_bang', name: 'Thương Nhân Tuyết', role: 'shop', x: 20, z: 8, look: { hair: 'short', robeColor: 0x6a7a8a, weapon: 'none' } }
+    ],
+    enemies: [
+      { type: 'bang_so', count: 6, x: -52, z: 42, r: 32 },
+      { type: 'bang_phong', count: 5, x: 54, z: -40, r: 30 },
+      { type: 'bang_giao', count: 1, boss: true, x: -20, z: -62, r: 10 }
+    ],
+    gather: [{ item: 'bang_lien', kind: 'herb', color: 0xaee8ff, count: 9 }, { item: 'bang_tinh_thach', kind: 'ore', color: 0x9fd8ff, count: 8 }],
+    chests: [{ x: 66, z: 56, itemId: 'bang_dan_x3' }]
+  },
+  {
+    key: 'longcung', name: 'Đảo Long Cung', icon: '🐚', lvRange: '24-28', req: 4,
+    radius: 150, heightScale: 34, seed: 66, y: 2,
+    palette: { low: 0x4a8a8a, mid: 0x5aa0a0, high: 0xc8e0d8, cliff: 0x3a6a70 },
+    sky: { top: '#4a88b8', bottom: '#b8e4e0', fog: 0x9ed4d0, fogD: 0.0034, sun: 0xc8f0e8, hemiSky: 0xa8e0e0 },
+    trees: [['coral', 100]], rockCount: 35,
+    water: { y: -0.6, color: 0x2a8ab8, opacity: 0.55 },
+    structures: [
+      { t: 'pagoda', x: 0, z: -34, a: { levels: 3, wallColor: 0xcfe8e4, roofColor: 0x2a6a8a, trimColor: 0xf0d488, scale: 2.1 } },
+      { t: 'gate', x: 0, z: -4, ry: 0, a: { scale: 1.3, color: 0x2a6a8a, trim: 0xf0d488 } },
+      { t: 'statue', x: -15, z: -22, a: { scale: 1.2 } },
+      { t: 'statue', x: 15, z: -22, a: { scale: 1.2 } },
+      { t: 'crystal', x: 38, z: 28, a: { color: 0x7fe0d8 } },
+      { t: 'lanternPost', x: -9, z: 6, a: { color: 0x7fe0e8 } },
+      { t: 'lanternPost', x: 9, z: 6, a: { color: 0x7fe0e8 } }
+    ],
+    npcs: [
+      { id: 'long_vuong', name: 'Long Vương Na Cha', role: 'quest', x: 0, z: -44, look: { hair: 'bun', robeColor: 0x2a7a9a, weapon: 'spear' } },
+      { id: 'xa_my', name: 'Xà Mỹ Nhân', role: 'shop', x: 18, z: 2, look: { gender: 'female', hair: 'long', robeColor: 0x3a9a8a, weapon: 'none' } }
+    ],
+    enemies: [
+      { type: 'ngu_toc', count: 6, x: -50, z: 38, r: 30 },
+      { type: 'xia_phu', count: 5, x: 50, z: -36, r: 30 },
+      { type: 'xa_vuong', count: 1, boss: true, x: 30, z: -60, r: 10 }
+    ],
+    gather: [{ item: 'trao_chau', kind: 'ore', color: 0xf0d4f8, count: 9 }, { item: 'san_ho_tinh', kind: 'herb', color: 0xf0a8c0, count: 8 }],
+    chests: [{ x: -62, z: -50, itemId: 'long_chau' }]
+  },
+  {
+    key: 'mavuc', name: 'Đảo Ma Vực', icon: '🌑', lvRange: '29-33', req: 5,
+    radius: 150, heightScale: 54, seed: 77, y: -8,
+    palette: { low: 0x3a2e42, mid: 0x4a3a52, high: 0x6a5a72, cliff: 0x241a2e },
+    sky: { top: '#2a1a3a', bottom: '#6a4a6a', fog: 0x3a2a4a, fogD: 0.0038, sun: 0xb088d8, hemiSky: 0x8a6aa8 },
+    trees: [['dead', 90], ['crystalTree', 20]], rockCount: 55,
+    structures: [
+      { t: 'spike', x: -20, z: -20, a: { height: 12, color: 0x1e1428 } },
+      { t: 'spike', x: 22, z: -16, a: { height: 10, color: 0x1e1428 } },
+      { t: 'spike', x: 0, z: 30, a: { height: 8, color: 0x1e1428 } },
+      { t: 'brazier', x: -8, z: 8, a: { color: 0xa84cff } },
+      { t: 'brazier', x: 8, z: 8, a: { color: 0xa84cff } },
+      { t: 'gate', x: 0, z: 42, ry: Math.PI, a: { color: 0x241a2e, trim: 0x8a4cc8 } },
+      { t: 'crystal', x: 40, z: -40, a: { color: 0xa84cff } }
+    ],
+    npcs: [
+      { id: 'ma_tuong', name: 'Ma Tướng Hắc Ảnh', role: 'quest', x: 0, z: -28, look: { hair: 'long', robeColor: 0x2a1a3a, weapon: 'saber', skinColor: 0x9a8a9a, eyeColor: 0xff3a3a, monster: true } },
+      { id: 'ma_nu', name: 'Ma Nữ U Ly', role: 'shop', x: 16, z: 6, look: { gender: 'female', hair: 'long', robeColor: 0x4a2a5a, weapon: 'fan', eyeColor: 0xcc44ff, monster: true } }
+    ],
+    enemies: [
+      { type: 'ma_linh', count: 6, x: -48, z: 40, r: 32 },
+      { type: 'hac_ien', count: 5, x: 48, z: 44, r: 30 },
+      { type: 'ma_quan', count: 1, boss: true, x: -30, z: -58, r: 10 }
+    ],
+    gather: [{ item: 'ma_thao', kind: 'herb', color: 0xb088ff, count: 9 }, { item: 'hac_thach', kind: 'ore', color: 0x8a5adf, count: 8 }],
+    chests: [{ x: 58, z: -54, itemId: 'ma_dan_x3' }]
+  },
+  {
+    key: 'thientung', name: 'Đảo Thiên Cung', icon: '🏛️', lvRange: '34+', req: 6,
+    radius: 165, heightScale: 40, seed: 88, y: 48,
+    palette: { low: 0xc8b888, mid: 0xd8ccA8, high: 0xf0e8d0, cliff: 0x9a8a6a },
+    sky: { top: '#7a9ad8', bottom: '#f8e8c0', fog: 0xe8dcc0, fogD: 0.0024, sun: 0xfff0c8, hemiSky: 0xf0e0c0 },
+    trees: [['pine', 40], ['crystalTree', 30]], rockCount: 30,
+    structures: [
+      { t: 'pagoda', x: 0, z: -44, a: { levels: 5, wallColor: 0xe8dcC4, roofColor: 0xd8b04a, trimColor: 0xfff0c0, scale: 2.6 } },
+      { t: 'gate', x: 0, z: -10, ry: 0, a: { scale: 1.6, color: 0xd8b04a, trim: 0xfff0c0 } },
+      { t: 'statue', x: -18, z: -30, a: { scale: 1.6 } },
+      { t: 'statue', x: 18, z: -30, a: { scale: 1.6 } },
+      { t: 'lanternPost', x: -12, z: -16, a: { color: 0xffe0a0 } },
+      { t: 'lanternPost', x: 12, z: -16, a: { color: 0xffe0a0 } },
+      { t: 'lanternPost', x: -12, z: 0, a: { color: 0xffe0a0 } },
+      { t: 'lanternPost', x: 12, z: 0, a: { color: 0xffe0a0 } },
+      { t: 'crystal', x: 44, z: 34, a: { color: 0xffe9a0 } }
+    ],
+    npcs: [
+      { id: 'thien_de', name: 'Thiên Đế Hư Vô', role: 'quest', x: 0, z: -54, look: { hair: 'bun', robeColor: 0xf0e0c0, weapon: 'sword' } },
+      { id: 'tien_tong', name: 'Tiên Đồng', role: 'shop', x: 22, z: -6, look: { hair: 'bun', robeColor: 0xd8c8a0, weapon: 'none' } }
+    ],
+    enemies: [
+      { type: 'thien_binh', count: 6, x: -50, z: 40, r: 32 },
+      { type: 'thien_tuong', count: 1, boss: true, x: 0, z: -70, r: 12 },
+      { type: 'kim_lung', count: 4, x: 50, z: -44, r: 28 }
+    ],
+    gather: [{ item: 'tien_qua', kind: 'herb', color: 0xffe9a0, count: 8 }, { item: 'tieu_kim', kind: 'ore', color: 0xffd24a, count: 7 }],
+    chests: [{ x: -66, z: 52, itemId: 'tien_don' }]
+  }
+];
+
+export const ISLAND_INDEX = Object.fromEntries(ISLANDS.map((d, i) => [d.key, i]));
+
+// ---------- World ----------
+export class World {
   constructor() {
     this.islands = new Map();
-    this.currentKey = 'tantu';
     this.portals = [];
     this.interactables = [];
-    this.lobbyGroup = null;
+    this.currentKey = null;
+    this.cloudGroup = null;
+    this.motes = [];
+    this.time = 0;
+    this.onPortal = null; // callback(portal) do main gán
   }
 
-  buildLobbyBackdrop() {
-    if (this.lobbyGroup) return this.lobbyGroup;
-    const g = new THREE.Group();
-
-    // Distant Immortal Peaks
-    const peakMat = new THREE.MeshStandardMaterial({ color: 0x1b2b3a, roughness: 0.9, flatShading: true });
-    const peakCoords = [
-      [0, -45, 22, 42], [-28, -38, 16, 30], [32, -40, 18, 34],
-      [-55, -55, 24, 48], [56, -50, 22, 44], [0, -70, 34, 58]
-    ];
-    for (const [x, z, r, h] of peakCoords) {
-      const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7), peakMat);
-      m.position.set(x, h * 0.35 - 12, z);
-      g.add(m);
-    }
-
-    // Sea of Clouds (animated drifting cloud discs)
-    const cloudMat = new THREE.MeshBasicMaterial({ color: 0xaad4e6, transparent: true, opacity: 0.22 });
-    const clouds = [];
-    for (let i = 0; i < 24; i++) {
-      const c = new THREE.Mesh(new THREE.CircleGeometry(6 + (i % 5) * 3, 16), cloudMat);
-      c.rotation.x = -Math.PI / 2;
-      c.position.set((Math.random() - 0.5) * 90, -4 + Math.random() * 5, -15 - Math.random() * 55);
-      c.userData.speed = 0.6 + Math.random() * 0.8;
-      g.add(c);
-      clouds.push(c);
-    }
-
-    // Spirit Qi floating motes
-    const moteGeo = new THREE.BufferGeometry();
-    const motePos = new Float32Array(180 * 3);
-    for (let i = 0; i < 180; i++) {
-      motePos[i * 3] = (Math.random() - 0.5) * 50;
-      motePos[i * 3 + 1] = -2 + Math.random() * 22;
-      motePos[i * 3 + 2] = -5 - Math.random() * 45;
-    }
-    moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
-    const motes = new THREE.Points(
-      moteGeo,
-      new THREE.PointsMaterial({ color: 0xd8b04a, size: 0.22, transparent: true, opacity: 0.75 })
-    );
-    g.add(motes);
-
-    g.userData.clouds = clouds;
-    g.userData.motes = motes;
-    this.lobbyGroup = g;
-    engine.scene.add(g);
-    return g;
+  build(scene) {
+    const ringR = 900;
+    // gán tâm trước cho tất cả đảo — cổng cần center của đảo láng giềng
+    ISLANDS.forEach((def, i) => {
+      const ang = (i / ISLANDS.length) * Math.PI * 2;
+      def.center = new THREE.Vector3(Math.cos(ang) * ringR, def.y, Math.sin(ang) * ringR);
+      def.index = i;
+    });
+    ISLANDS.forEach((def) => {
+      const island = makeIsland(def);
+      this.islands.set(def.key, island);
+      scene.add(island.group);
+      this._scatterProps(island, def);
+      this._placeStructures(island, def);
+      this._scatterGather(island, def);
+      this._makePortals(island, def);
+      this._makeMotes(island, def);
+    });
+    this._makeCloudSea(scene);
   }
 
-  setLobbyVisible(visible) {
-    if (!this.lobbyGroup) this.buildLobbyBackdrop();
-    this.lobbyGroup.visible = visible;
-    for (const isle of this.islands.values()) {
-      isle.group.visible = !visible && isle.def.key === this.currentKey;
+  _scatterProps(island, def) {
+    const rng = makeRng(def.seed * 13 + 5);
+    const R = def.radius;
+    // cây instanced theo loại
+    for (const [kind, count] of def.trees) {
+      const geo = treeGeometry(kind);
+      const inst = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }), count);
+      inst.castShadow = true;
+      let placed = 0, guard = 0;
+      while (placed < count && guard++ < count * 8) {
+        const a = rng() * Math.PI * 2, r = Math.sqrt(rng()) * R * 0.9;
+        const x = Math.cos(a) * r, z = Math.sin(a) * r;
+        const h = island.heightAt(x, z);
+        if (h < 0.5 || h > def.heightScale * 0.75) continue;
+        if (this._nearStructure(def, x, z, 10)) continue;
+        const s = 0.7 + rng() * 0.8;
+        const m = new THREE.Matrix4().compose(
+          new THREE.Vector3(x, h - 0.1, z),
+          new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rng() * Math.PI * 2, 0)),
+          new THREE.Vector3(s, s, s)
+        );
+        inst.setMatrixAt(placed++, m);
+      }
+      inst.count = placed;
+      island.group.add(inst);
     }
-    if (visible) {
-      engine.setSky(0x0b172a, 0x264863, 0x172a3d, 0.012);
+    // đá
+    const rgeo = rockGeometry();
+    const rinst = new THREE.InstancedMesh(rgeo, new THREE.MeshLambertMaterial({ vertexColors: true }), def.rockCount);
+    rinst.castShadow = true;
+    let rp = 0, guard2 = 0;
+    while (rp < def.rockCount && guard2++ < def.rockCount * 8) {
+      const a = rng() * Math.PI * 2, r = Math.sqrt(rng()) * R * 0.95;
+      const x = Math.cos(a) * r, z = Math.sin(a) * r;
+      const h = island.heightAt(x, z);
+      if (h < -1) continue;
+      const s = 0.5 + rng() * 2.2;
+      rinst.setMatrixAt(rp++, new THREE.Matrix4().compose(
+        new THREE.Vector3(x, h - s * 0.25, z),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(rng() * 0.4, rng() * Math.PI * 2, rng() * 0.4)),
+        new THREE.Vector3(s, s * (0.7 + rng() * 0.6), s)
+      ));
     }
+    rinst.count = rp;
+    island.group.add(rinst);
   }
 
-  updateLobby(dt) {
-    if (!this.lobbyGroup || !this.lobbyGroup.visible) return;
-    for (const c of this.lobbyGroup.userData.clouds) {
-      c.position.x += c.userData.speed * dt;
-      if (c.position.x > 55) c.position.x = -55;
+  _nearStructure(def, x, z, d) {
+    for (const s of def.structures || []) {
+      const dx = s.x - x, dz = s.z - z;
+      if (dx * dx + dz * dz < d * d) return true;
     }
-    this.lobbyGroup.userData.motes.rotation.y += dt * 0.03;
+    for (const n of def.npcs || []) {
+      const dx = n.x - x, dz = n.z - z;
+      if (dx * dx + dz * dz < 36) return true;
+    }
+    return false;
   }
 
-  build() {
-    weatherSystem.init();
-
-    for (let idx = 0; idx < ISLAND_DEFS.length; idx++) {
-      const def = ISLAND_DEFS[idx];
-      const isle = makeIsland(def);
-      isle.group.visible = false;
-
-      // Sect Pagoda near center-north
-      const pagPos = new THREE.Vector3(0, 0, -18);
-      pagPos.y = isle.heightAt(pagPos.x, pagPos.z);
-      const pag = makePagoda(idx >= 6 ? 0x8e44ad : 0xd8b04a);
-      pag.position.copy(pagPos);
-      isle.group.add(pag);
-
-      // Trees & Rocks
-      for (let i = 0; i < 34; i++) {
-        const ang = (i * 2.39996) + def.seed;
-        const rad = 16 + (i * 1.8) % 52;
-        const x = Math.cos(ang) * rad;
-        const z = Math.sin(ang) * rad;
-        const y = isle.heightAt(x, z);
-        if (i % 4 === 0) {
-          const rock = makeRock(def.rockColor, 0.8 + (i % 3) * 0.45);
-          rock.position.set(x, y + 0.3, z);
-          isle.group.add(rock);
-        } else {
-          const treeColor = def.key === 'hoadiem' ? 0x7a3420 : def.key === 'bangphach' ? 0xb8dcf0 : def.key === 'mavuc' ? 0x3b224d : 0x2d6a3e;
-          const tree = makeTree(treeColor);
-          tree.position.set(x, y, z);
-          tree.scale.setScalar(0.8 + (i % 4) * 0.22);
-          isle.group.add(tree);
-        }
-      }
-
-      // Portals to previous & next island
-      isle.portals = [];
-      if (idx > 0) {
-        const prevDef = ISLAND_DEFS[idx - 1];
-        const px = -26, pz = 18;
-        const py = isle.heightAt(px, pz);
-        const pMesh = makePortal(0x6bb8ff);
-        pMesh.position.set(px, py, pz);
-        isle.group.add(pMesh);
-        isle.portals.push({
-          targetKey: prevDef.key,
-          label: `Quay lại ${prevDef.name}`,
-          reqRealm: prevDef.reqRealm,
-          pos: new THREE.Vector3(px, py, pz),
-          mesh: pMesh
-        });
-      }
-      if (idx < ISLAND_DEFS.length - 1) {
-        const nextDef = ISLAND_DEFS[idx + 1];
-        const nx = 26, nz = 18;
-        const ny = isle.heightAt(nx, nz);
-        const nMesh = makePortal(0xd8b04a);
-        nMesh.position.set(nx, ny, nz);
-        isle.group.add(nMesh);
-        isle.portals.push({
-          targetKey: nextDef.key,
-          label: `Tới ${nextDef.name}`,
-          reqRealm: nextDef.reqRealm,
-          pos: new THREE.Vector3(nx, ny, nz),
-          mesh: nMesh
-        });
-      }
-
-      // Spirit Herbs / Ores
-      isle.interactables = [];
-      for (let h = 0; h < 10; h++) {
-        const a = (h * 1.9 + def.seed * 0.7);
-        const r = 14 + (h * 5.2) % 48;
-        const hx = Math.cos(a) * r;
-        const hz = Math.sin(a) * r;
-        const hy = isle.heightAt(hx, hz);
-        const isOre = h % 3 === 0;
-        const herb = makeHerb(isOre ? 0x62b6ff : 0x52e09b);
-        herb.position.set(hx, hy, hz);
-        isle.group.add(herb);
-        isle.interactables.push({
-          id: `${def.key}_res_${h}`,
-          type: isOre ? 'ore' : 'herb',
-          name: isOre ? 'Linh Khoáng Thạch' : 'Thiên Địa Linh Thảo',
-          itemId: isOre ? 'spirit_ore' : 'spirit_herb',
-          pos: new THREE.Vector3(hx, hy, hz),
-          mesh: herb,
-          collected: false,
-          respawnTimer: 0
-        });
-      }
-
-      // Secret Realm Entrance
-      const srx = -22, srz = -22;
-      const sry = isle.heightAt(srx, srz);
-      const srMesh = makePortal(0x9b59b6);
-      srMesh.position.set(srx, sry, srz);
-      isle.group.add(srMesh);
-      isle.interactables.push({
-        id: `${def.key}_secret`,
-        type: 'secret_realm',
-        name: `Bí Cảnh: ${def.secretRealm}`,
-        pos: new THREE.Vector3(srx, sry, srz),
-        mesh: srMesh,
-        collected: false,
-        respawnTimer: 0
+  _placeStructures(island, def) {
+    const builders = {
+      pagoda: a => pagoda(a.levels, a.wallColor, a.roofColor, a.trimColor, a.scale || 1),
+      gate: a => gate(a.scale || 1, a.color, a.trim),
+      house: a => house(a.w, a.d, a.h, a.wall, a.roof),
+      statue: a => statue(a.scale || 1),
+      monument: a => monument(a.height || 7),
+      spike: a => spike(a.height || 8, a.color),
+      crystal: a => crystalCluster(a.color),
+      lanternPost: a => lanternPost(a.color),
+      brazier: a => brazier(a.color)
+    };
+    for (const st of def.structures) {
+      const b = builders[st.t];
+      if (!b) continue;
+      const mesh = b(st.a || {});
+      const h = island.heightAt(st.x, st.z);
+      mesh.position.set(st.x, h - 0.15, st.z);
+      if (st.ry !== undefined) mesh.rotation.y = st.ry;
+      else mesh.lookAt(0, mesh.position.y, 0);
+      island.group.add(mesh);
+      if (mesh.userData.fire) island.fires = island.fires || [], island.fires.push(mesh.userData.fire);
+    }
+    for (const c of def.chests || []) {
+      const mesh = chest();
+      const h = island.heightAt(c.x, c.z);
+      mesh.position.set(c.x, h, c.z);
+      island.group.add(mesh);
+      this.interactables.push({
+        id: def.key + '_chest_' + c.x + '_' + c.z, kind: 'chest', itemId: c.itemId,
+        mesh, islandKey: def.key, pos: new THREE.Vector3(c.x + def.center.x, h + def.center.y, c.z + def.center.z),
+        taken: false, label: 'Rương Bí Ẩn'
       });
-
-      engine.scene.add(isle.group);
-      this.islands.set(def.key, isle);
     }
   }
 
-  switchTo(key) {
-    if (!this.islands.has(key)) key = 'tantu';
-    this.currentKey = key;
-    if (this.lobbyGroup) this.lobbyGroup.visible = false;
-    for (const [k, isle] of this.islands.entries()) {
-      isle.group.visible = k === key;
+  _scatterGather(island, def) {
+    const rng = makeRng(def.seed * 31 + 9);
+    const R = def.radius;
+    for (const g of def.gather) {
+      for (let i = 0; i < g.count; i++) {
+        let x, z, h, tries = 0;
+        do {
+          const a = rng() * Math.PI * 2, r = Math.sqrt(rng()) * R * 0.88;
+          x = Math.cos(a) * r; z = Math.sin(a) * r;
+          h = island.heightAt(x, z);
+        } while ((h < 0.5 || this._nearStructure(def, x, z, 6)) && tries++ < 20);
+        if (h < 0.5) continue;
+        const mesh = g.kind === 'herb' ? herbMesh(g.color) : oreMesh(g.color);
+        mesh.position.set(x, h, z);
+        island.group.add(mesh);
+        this.interactables.push({
+          id: def.key + '_' + g.kind + '_' + i, kind: g.kind, itemId: g.item,
+          mesh, islandKey: def.key, homeY: h,
+          pos: new THREE.Vector3(x + def.center.x, h + def.center.y, z + def.center.z),
+          taken: false, respawn: 0, label: g.kind === 'herb' ? 'Linh Thảo' : 'Khoáng Thạch'
+        });
+      }
     }
-    const cur = this.islands.get(key);
-    this.portals = cur.portals;
-    this.interactables = cur.interactables;
-    weatherSystem.setIsland(cur.def);
-    return cur;
   }
 
-  getCurrentIsland() {
-    return this.islands.get(this.currentKey);
+  _makePortals(island, def) {
+    const R = def.radius;
+    const targets = new Set();
+    if (def.index < ISLANDS.length - 1) targets.add(def.index + 1);
+    if (def.index > 0) targets.add(def.index - 1);
+    for (const ti of targets) {
+      const target = ISLANDS[ti];
+      const dir = new THREE.Vector3().subVectors(target.center, def.center).setY(0).normalize();
+      const px = dir.x * R * 0.72, pz = dir.z * R * 0.72;
+      const h = island.heightAt(px, pz);
+      const color = ['#7fe0a0', '#7fb4ff', '#a0e8f0', '#ff8a4c', '#9fd8ff', '#7fe0d8', '#a84cff', '#ffe9a0'][ti];
+      const mesh = portalMesh(new THREE.Color(color));
+      mesh.position.set(px, h, pz);
+      mesh.lookAt(0, h, 0);
+      island.group.add(mesh);
+      this.portals.push({
+        to: target.key, req: target.req, islandKey: def.key, mesh,
+        pos: new THREE.Vector3(px + def.center.x, h + def.center.y, pz + def.center.z),
+        color, label: 'Cổng → ' + target.name
+      });
+    }
   }
 
-  heightAt(x, z) {
-    const cur = this.getCurrentIsland();
-    return cur ? cur.heightAt(x, z) : 0;
+  _makeMotes(island, def) {
+    const n = 100;
+    const geo = new THREE.BufferGeometry();
+    const pos = new Float32Array(n * 3);
+    const rng = makeRng(def.seed + 999);
+    for (let i = 0; i < n; i++) {
+      const a = rng() * Math.PI * 2, r = Math.sqrt(rng()) * def.radius;
+      pos[i * 3] = Math.cos(a) * r;
+      pos[i * 3 + 1] = rng() * 18 + 2;
+      pos[i * 3 + 2] = Math.sin(a) * r;
+    }
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const m = new THREE.PointsMaterial({
+      color: def.sky.sun, size: 0.22, transparent: true, opacity: 0.55,
+      blending: THREE.AdditiveBlending, depthWrite: false
+    });
+    const pts = new THREE.Points(geo, m);
+    island.group.add(pts);
+    this.motes.push({ pts, speed: 0.3 + rng() * 0.3 });
   }
+
+  _makeCloudSea(scene) {
+    const group = new THREE.Group();
+    const geo = cloudPuff();
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.92 });
+    const rng = makeRng(4242);
+    const count = 240;
+    const inst = new THREE.InstancedMesh(geo, mat, count);
+    for (let i = 0; i < count; i++) {
+      const a = rng() * Math.PI * 2, r = 120 + rng() * 1500;
+      const s = 4 + rng() * 10;
+      inst.setMatrixAt(i, new THREE.Matrix4().compose(
+        new THREE.Vector3(Math.cos(a) * r, -16 + rng() * 8, Math.sin(a) * r),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rng() * Math.PI, 0)),
+        new THREE.Vector3(s, s, s)
+      ));
+    }
+    group.add(inst);
+    scene.add(group);
+    this.cloudGroup = group;
+  }
+
+  islandAt(wx, wz) {
+    for (const island of this.islands.values()) {
+      const dx = wx - island.def.center.x, dz = wz - island.def.center.z;
+      if (dx * dx + dz * dz < (island.def.radius * 1.12) ** 2) return island;
+    }
+    return null;
+  }
+
+  heightAt(wx, wz) {
+    const island = this.islandAt(wx, wz);
+    if (!island) return -Infinity;
+    return island.heightAt(wx - island.def.center.x, wz - island.def.center.z) + island.def.center.y;
+  }
+
+  applyEnv(key) {
+    const def = this.islands.get(key).def;
+    engine.setSky(def.sky.top, def.sky.bottom, def.sky.fog, def.sky.fogD);
+    engine.hemi.color.set(def.sky.hemiSky);
+    engine.sun.color.set(def.sky.sun);
+  }
+
+  setVisibility(key) {
+    const cur = this.islands.get(key).def.index;
+    for (const island of this.islands.values()) {
+      const d = Math.min(Math.abs(island.def.index - cur), ISLANDS.length - Math.abs(island.def.index - cur));
+      island.group.visible = d <= 1;
+    }
+  }
+
+  currentIsland() { return this.islands.get(this.currentKey); }
 
   update(dt, playerPos) {
-    weatherSystem.update(dt, playerPos);
+    this.time += dt;
+    const island = this.currentIsland();
+    if (island) {
+      if (island.water) {
+        island.water.position.y = island.def.water.y + Math.sin(this.time * 0.8) * 0.12;
+      }
+      if (island.fires) {
+        for (const f of island.fires) f.scale.y = 1 + Math.sin(this.time * 9) * 0.18;
+      }
+    }
+    for (const m of this.motes) {
+      m.pts.rotation.y += dt * m.speed * 0.1;
+      m.pts.position.y = Math.sin(this.time * m.speed) * 1.5;
+    }
+    if (this.cloudGroup) this.cloudGroup.rotation.y += dt * 0.004;
+    // cổng xoay + phát hiện bước vào
+    for (const p of this.portals) {
+      p.mesh.userData.disc.rotation.z += dt * 1.2;
+      if (this.onPortal && playerPos && p.islandKey === this.currentKey) {
+        const dx = playerPos.x - p.pos.x, dz = playerPos.z - p.pos.z;
+        if (dx * dx + dz * dz < 7) this.onPortal(p);
+      }
+    }
+    // hồi sinh linh thảo / khoáng
     for (const it of this.interactables) {
-      if (it.collected) {
-        it.respawnTimer -= dt;
-        if (it.respawnTimer <= 0) {
-          it.collected = false;
+      if (it.taken && it.kind !== 'chest') {
+        it.respawn -= dt;
+        if (it.respawn <= 0 && it.islandKey === this.currentKey) {
+          it.taken = false;
           it.mesh.visible = true;
         }
-      } else if (it.type === 'herb' || it.type === 'ore') {
-        it.mesh.rotation.y += dt * 1.2;
       }
     }
   }
-}
 
-export const world = new WorldManager();
+  // đẩy người chơi khỏi rìa đảo
+  clampToIsland(pos) {
+    const island = this.currentIsland();
+    if (!island) return;
+    const dx = pos.x - island.def.center.x, dz = pos.z - island.def.center.z;
+    const d2 = dx * dx + dz * dz;
+    const max = island.def.radius * 1.06;
+    if (d2 > max * max) {
+      const d = Math.sqrt(d2);
+      pos.x = island.def.center.x + dx / d * max;
+      pos.z = island.def.center.z + dz / d * max;
+    }
+  }
+
+  interactablesNear(pos, maxD = 4.5) {
+    let best = null, bestD = maxD * maxD;
+    for (const it of this.interactables) {
+      if (it.taken || it.islandKey !== this.currentKey) continue;
+      const dx = pos.x - it.pos.x, dz = pos.z - it.pos.z;
+      const d = dx * dx + dz * dz;
+      if (d < bestD) { bestD = d; best = it; }
+    }
+    return best;
+  }
+}

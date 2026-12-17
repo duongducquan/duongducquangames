@@ -1,0 +1,308 @@
+import * as THREE from 'three';
+import { Entity } from './entity.js';
+import { buildHumanoid } from '../gfx/humanoid.js';
+import { vfx } from '../gfx/vfx.js';
+import { input } from '../core/input.js';
+import { sfx } from '../core/audio.js';
+import { statsFor, gainXp, xpNeed, canBreakthrough, breakthroughPill, realmLabel, REALMS } from '../systems/cultivation.js';
+import { ITEMS } from '../systems/items.js';
+import { SKILLS, tryCast } from '../combat/skills.js';
+import { hitArc } from '../combat/combat.js';
+
+const GRAV = -22;
+
+export class Player extends Entity {
+  constructor(game, look, saved = null) {
+    super();
+    this.game = game;
+    this.look = look;
+    this.view = buildHumanoid({ ...look, scale: 1 });
+    game.scene.add(this.view.group);
+
+    this.state = saved?.state || { realm: 0, lv: 0, xp: 0 };
+    this.gold = saved?.gold ?? 30;
+    this.inventory = saved?.inventory || { hoi_nguyen_dan: 3, pho_canh_dan: 1 };
+    this.equipment = saved?.equipment || { weapon: 'thiet_kiem', armor: 'bu_doi' };
+    this.buffs = {}; // {fire: expiryTime}
+    this.cds = new Array(8).fill(0);
+    this.combo = 0;
+    this.comboTimer = 0;
+    this.attackTimer = 0;
+    this.skillTimer = 0;
+    this.dodgeTimer = 0;
+    this.iframes = 0;
+    this.flying = false;
+    this.flyVy = 0;
+    this.meditating = false;
+    this.dead = false;
+    this.deathTimer = 0;
+    this.wpos = saved?.pos ? new THREE.Vector3(...saved.pos) : new THREE.Vector3(0, 5, 40);
+    this.islandKey = saved?.island || 'tantu';
+
+    // ngự kiếm: lưỡi kiếm dưới chân khi bay
+    this.swordMount = new THREE.Group();
+    const blade = new THREE.Mesh(
+      new THREE.BoxGeometry(0.16, 0.05, 2.2),
+      new THREE.MeshPhongMaterial({ color: 0xcfd6e0, emissive: 0x2a4a6a, shininess: 120 })
+    );
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.4, 4), blade.material);
+    tip.rotation.x = Math.PI / 2;
+    tip.position.z = -1.3;
+    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.08, 0.1), new THREE.MeshLambertMaterial({ color: 0xd8b04a }));
+    guard.position.z = 0.9;
+    this.swordMount.add(blade, tip, guard);
+    this.swordMount.visible = false;
+    game.scene.add(this.swordMount);
+
+    this.refreshStats();
+    this.hp = saved?.hp ?? this.maxHp;
+    this.mp = saved?.mp ?? this.maxMp;
+  }
+
+  refreshStats() {
+    const s = statsFor(this.state);
+    const w = ITEMS[this.equipment.weapon];
+    const a = ITEMS[this.equipment.armor];
+    this.maxHp = s.maxHp;
+    this.maxMp = s.maxMp;
+    this.atk = s.atk + (w?.atk || 0);
+    this.def = s.def + (a?.def || 0);
+    this.speed = s.speed;
+    this.level = this.state.realm + 1;
+  }
+
+  get realmMult() { return Math.pow(1.85, this.state.realm) * (1 + this.state.lv * 0.12); }
+
+  skillMult() {
+    let m = 1 + this.state.realm * 0.22;
+    const t = performance.now() / 1000;
+    for (const k in this.buffs) if (this.buffs[k] > t) m *= 1.3;
+    return m;
+  }
+
+  gainXp(amount) {
+    const leveled = gainXp(this.state, amount);
+    if (leveled) {
+      this.refreshStats();
+      this.hp = this.maxHp; this.mp = this.maxMp;
+      sfx('levelup');
+      this.game.hud.toast(`Tăng tầng ${REALMS[this.state.realm].name} tầng ${this.state.lv + 1}!`, 'gold');
+      vfx.burst(this.pos.clone().setY(this.pos.y + 1), { color: 0xffe9a0, count: 40, speed: 5, size: 0.5, life: 1 });
+    }
+  }
+
+  usePill(itemId) {
+    const it = ITEMS[itemId];
+    if (!it || !it.use) return false;
+    if (it.use.hp) this.hp = Math.min(this.maxHp, this.hp + this.maxHp * it.use.hp);
+    if (it.use.mp) this.mp = Math.min(this.maxMp, this.mp + this.maxMp * it.use.mp);
+    if (it.use.buff) this.buffs[it.use.buff] = performance.now() / 1000 + (it.use.time || 60);
+    return true;
+  }
+
+  breakthrough() {
+    const has = id => (this.inventory[id] || 0) > 0;
+    const st = canBreakthrough(this.state, has);
+    if (st !== 'ok') {
+      const why = { level: 'Còn tầng chưa full', xp: 'Chưa đủ linh nghiệm', pill: `Cần ${breakthroughPill(this.state) ? ITEMS[breakthroughPill(this.state)].name : '?'}`, apex: 'Đã ở đỉnh Tiên Nhân' }[st];
+      this.game.hud.toast('Đột phá thất bại: ' + why);
+      return false;
+    }
+    const pill = breakthroughPill(this.state);
+    if (pill) this.inventory[pill]--;
+    this.state.realm++;
+    this.state.lv = 0;
+    this.state.xp = 0;
+    this.refreshStats();
+    this.hp = this.maxHp; this.mp = this.maxMp;
+    sfx('breakthrough');
+    vfx.pillar(this.pos.clone(), { color: 0xffe9a0, h: 16, life: 2 });
+    vfx.ring(this.pos.clone(), { color: 0xffe9a0, r1: 12, life: 1 });
+    this.game.hud.breakthroughFlash();
+    this.game.hud.toast(`ĐỘT PHÁ! Bước vào ${REALMS[this.state.realm].name}!`, 'gold');
+    if (this.state.realm === 1) this.game.hud.toast('Đã mở Ngự Kiếm Phi Hành (phím F)', 'gold');
+    this.game.hud.refreshPanels();
+    return true;
+  }
+
+  startDodge() {
+    if (this.dodgeTimer > 0 || this.skillTimer > 0) return;
+    this.dodgeTimer = 0.42;
+    this.iframes = 0.45;
+    this.view.play('dodge', 0.08);
+    sfx('wind');
+    const back = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)).multiplyScalar(-1);
+    this.vel.addScaledVector(back, 0); // hướng né theo phím đang giữ
+    const mv = this.moveInput();
+    const dir = mv.lengthSq() > 0.01 ? mv.normalize() : new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw));
+    this.dodgeDir = dir;
+  }
+
+  moveInput() {
+    const cam = this.game.cameraYaw;
+    const f = new THREE.Vector3(-Math.sin(cam), 0, -Math.cos(cam));
+    const r = new THREE.Vector3(f.z, 0, -f.x);
+    const v = new THREE.Vector3();
+    if (input.down('up')) v.add(f);
+    if (input.down('down')) v.sub(f);
+    if (input.down('left')) v.sub(r);
+    if (input.down('right')) v.add(r);
+    // touch joystick
+    const tx = input.touchMoveX || 0, ty = input.touchMoveY || 0;
+    if (tx || ty) { v.addScaledVector(f, ty); v.addScaledVector(r, tx); }
+    return v;
+  }
+
+  update(dt) {
+    if (this.dead) {
+      this.deathTimer += dt;
+      this.view.update(dt);
+      return;
+    }
+    const t = performance.now() / 1000;
+    for (const k in this.buffs) if (this.buffs[k] < t) delete this.buffs[k];
+    for (let i = 0; i < 8; i++) if (this.cds[i] > 0) this.cds[i] -= dt;
+    this.iframes -= dt;
+    this.comboTimer -= dt;
+    this.attackTimer -= dt;
+    this.skillTimer -= dt;
+    if (this.dodgeTimer > 0) this.dodgeTimer -= dt;
+
+    const world = this.game.world;
+    const g = this.game;
+
+    // ---- thiền ----
+    if (input.pressed('meditate') && this.grounded && !this.flying) {
+      this.meditating = !this.meditating;
+      this.game.hud.toast(this.meditating ? 'Bắt đầu tọa thiền tu luyện...' : 'Thoát thiền');
+    }
+
+    // ---- bay ----
+    const canFly = this.state.realm >= 1;
+    if (input.pressed('fly') && canFly && !this.meditating) {
+      this.flying = !this.flying;
+      this.vel.y = 0;
+      this.swordMount.visible = this.flying;
+      sfx('blink');
+      if (this.flying) this.game.hud.toast('Ngự kiếm phi hành! (Space lên / Q xuống)');
+    }
+    if (this.flying && this.mp <= 1) { this.flying = false; this.swordMount.visible = false; }
+
+    // ---- di chuyển ----
+    const busy = this.attackTimer > 0 || this.skillTimer > 0;
+    const mv = this.moveInput();
+    const moving = mv.lengthSq() > 0.01 && !this.meditating;
+    const running = input.down('run') || (input.touchRun ?? false);
+    const spd = (this.flying ? this.speed * 2.6 : this.speed * (running ? 1.9 : 1)) * (busy ? 0.35 : 1) * (this.meditating ? 0 : 1) * (this.dodgeTimer > 0 ? 0.2 : 1);
+
+    if (moving) {
+      this.pos.addScaledVector(mv, spd * dt);
+      this.faceTo(this.pos.clone().add(mv), dt, 12);
+    }
+
+    // ---- độ cao ----
+    if (this.flying) {
+      const up = (input.down('jump') ? 1 : 0) + (input.touchFlyUp ? 1 : 0);
+      const dn = (input.down('dodge') ? 1 : 0) + (input.touchFlyDown ? 1 : 0);
+      this.pos.y += (up - dn) * 8 * dt;
+      this.mp -= dt * (2 + this.state.realm);
+      const gh = world.heightAt(this.pos.x, this.pos.z);
+      if (this.pos.y < gh + 0.1) { this.pos.y = gh + 0.1; this.flying = false; this.swordMount.visible = false; }
+      if (this.pos.y > gh + 60) this.pos.y = gh + 60;
+    } else if (this.meditating) {
+      this.mp = Math.min(this.maxMp, this.mp + this.maxMp * 0.08 * dt);
+      this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.03 * dt);
+    } else {
+      this.vel.y += GRAV * dt;
+      this.pos.y += this.vel.y * dt;
+      const gh = world.heightAt(this.pos.x, this.pos.z);
+      if (this.pos.y <= gh) {
+        if (this.vel.y < -14) this.takeDamage(Math.floor(-this.vel.y * 2.2), true);
+        this.pos.y = gh;
+        this.vel.y = 0;
+        this.grounded = true;
+      } else this.grounded = false;
+      if (input.pressed('jump') && this.grounded) {
+        this.vel.y = 9.5;
+        this.grounded = false;
+        this.view.play('jump', 0.1);
+      }
+    }
+
+    // ---- né ----
+    if (input.pressed('dodge') && !this.flying && !this.meditating) this.startDodge();
+    if (this.dodgeTimer > 0 && this.dodgeDir) {
+      this.pos.addScaledVector(this.dodgeDir, 14 * dt);
+    }
+
+    world.clampToIsland(this.pos);
+
+    // ---- tấn công thường ----
+    if (input.pressed('attack') && !this.flying && !this.meditating && this.skillTimer <= 0 && this.dodgeTimer <= 0) {
+      this.doAttack();
+    }
+
+    // ---- kỹ năng ----
+    for (let i = 0; i < 8; i++) {
+      if (input.pressed('skill' + i)) tryCast(this.game, i);
+    }
+
+    // ---- tương tác ----
+    if (input.pressed('interact')) this.game.tryInteract();
+
+    // ---- hồi phục ngoài chiến đấu ----
+    if (t - this.lastDamagedAt > 5) {
+      this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.015 * dt);
+      this.mp = Math.min(this.maxMp, this.mp + this.maxMp * 0.035 * dt);
+    }
+
+    // ---- view ----
+    this.view.group.position.copy(this.pos);
+    this.view.group.rotation.y = this.yaw;
+    this.swordMount.position.copy(this.pos);
+    this.swordMount.position.y += 0.12;
+    this.swordMount.rotation.y = this.yaw;
+
+    // chọn anim
+    if (this.meditating) this.view.play('meditate', 0.3);
+    else if (this.flying) this.view.play('fly', 0.3);
+    else if (this.dodgeTimer > 0) { /* giữ dodge */ }
+    else if (this.attackTimer > 0 || this.skillTimer > 0) { /* giữ anim đánh */ }
+    else if (!this.grounded) this.view.play('jump', 0.2);
+    else if (moving) this.view.play(running ? 'run' : 'walk', 0.22);
+    else this.view.play('idle', 0.3);
+    this.view.update(dt);
+  }
+
+  doAttack() {
+    const next = this.comboTimer > 0 ? (this.combo % 3) + 1 : 1;
+    this.combo = next;
+    this.comboTimer = 1.1;
+    this.attackTimer = next === 3 ? 0.55 : 0.42;
+    this.view.play('attack' + next, 0.06);
+    sfx('swing');
+    const dmg = this.atk * (next === 3 ? 1.6 : 1) * (1 + this.state.lv * 0.05);
+    setTimeout(() => {
+      if (this.dead) return;
+      vfx.slash(this.pos, this.yaw, { color: 0xcfe4ff, range: 3.4 });
+      hitArc(this.game, this, this.pos, this.yaw, 3.4, 110, dmg, 0xcfe4ff);
+    }, 160);
+  }
+
+  takeDamage(amount, fall = false) {
+    if (this.iframes > 0 || this.dead) return;
+    const dmg = super.takeDamage(amount);
+    this.game.hud.float(this.pos, '-' + dmg, 'player');
+    sfx('hurt');
+    this.game.hud.updateBars(this);
+    if (this.dead) this.game.onPlayerDeath();
+  }
+
+  serialize() {
+    return {
+      name: this.name, state: this.state, gold: this.gold, inventory: this.inventory, equipment: this.equipment,
+      hp: this.hp, mp: this.mp, pos: [this.pos.x, this.pos.y, this.pos.z], island: this.islandKey,
+      look: this.look, quests: this.game.quests, buffs: {}
+    };
+  }
+}
