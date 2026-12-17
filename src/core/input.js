@@ -3,7 +3,7 @@ const KEYMAP = {
   KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down',
   KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
   Space: 'jump', ShiftLeft: 'run', ShiftRight: 'run',
-  KeyQ: 'dodge', KeyE: 'interact', KeyF: 'fly', KeyT: 'meditate',
+  KeyQ: 'dodge', KeyE: 'interact', KeyF: 'fly', KeyT: 'meditate', KeyR: 'treasure', KeyH: 'help',
   KeyI: 'bag', KeyC: 'char', KeyJ: 'quest', KeyM: 'map', Escape: 'menu',
   Digit1: 'skill0', Digit2: 'skill1', Digit3: 'skill2', Digit4: 'skill3',
   Digit5: 'skill4', Digit6: 'skill5', Digit7: 'skill6', Digit8: 'skill7'

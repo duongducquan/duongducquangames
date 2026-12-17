@@ -2,6 +2,8 @@
 let ctx = null;
 let master = null;
 let volume = 0.5;
+let weatherSrc = null;
+let weatherGain = null;
 
 function ac() {
   if (!ctx) {
@@ -69,6 +71,40 @@ export function sfx(name) {
       case 'hurt': tone(200, 0.2, 'sawtooth', 0.3, 90); break;
       case 'die': tone(300, 0.7, 'sawtooth', 0.3, 50); break;
       case 'pickup': tone(700, 0.1, 'sine', 0.2, 1100); break;
+      case 'treasure': tone(540, 0.35, 'triangle', 0.25, 1080); break;
+      case 'tribulation': noise(0.65, 0.55, 2200); tone(95, 0.5, 'sawtooth', 0.32, 35); break;
     }
   } catch (e) { /* không có âm thanh thì bỏ qua */ }
+}
+
+export function setWeatherAudio(weatherName) {
+  try {
+    if (!ctx && volume <= 0) return;
+    const c = ac();
+    const wantRain = weatherName === 'Mưa' || weatherName === 'Bão' || weatherName === 'Sấm sét';
+    if (!wantRain) {
+      if (weatherGain) weatherGain.gain.setTargetAtTime(0.0001, c.currentTime, 0.4);
+      return;
+    }
+    if (!weatherSrc) {
+      const len = c.sampleRate * 2;
+      const buf = c.createBuffer(1, len, c.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      weatherSrc = c.createBufferSource();
+      weatherSrc.buffer = buf;
+      weatherSrc.loop = true;
+      const f = c.createBiquadFilter();
+      f.type = 'bandpass';
+      f.frequency.value = 1100;
+      weatherGain = c.createGain();
+      weatherGain.gain.value = 0.0001;
+      weatherSrc.connect(f);
+      f.connect(weatherGain);
+      weatherGain.connect(master);
+      weatherSrc.start();
+    }
+    const target = weatherName === 'Bão' ? 0.09 : 0.05;
+    weatherGain.gain.setTargetAtTime(target, c.currentTime, 0.5);
+  } catch { /* ignore */ }
 }

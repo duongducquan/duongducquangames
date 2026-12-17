@@ -8,7 +8,8 @@ import { sfx } from '../core/audio.js';
 import { statsFor, gainXp, xpNeed, canBreakthrough, breakthroughPill, realmLabel, REALMS } from '../systems/cultivation.js';
 import { ITEMS } from '../systems/items.js';
 import { SKILLS, tryCast } from '../combat/skills.js';
-import { hitArc } from '../combat/combat.js';
+import { hitArc, areaDamage } from '../combat/combat.js';
+import { tribulation } from '../systems/tribulation.js';
 
 const GRAV = -22;
 
@@ -25,9 +26,10 @@ export class Player extends Entity {
     this.state = saved?.state || { realm: 0, lv: 0, xp: 0 };
     this.gold = saved?.gold ?? 30;
     this.inventory = saved?.inventory || { hoi_nguyen_dan: 3, pho_canh_dan: 1 };
-    this.equipment = saved?.equipment || { weapon: 'thiet_kiem', armor: 'bu_doi' };
+    this.equipment = saved?.equipment || { weapon: 'thiet_kiem', armor: 'bu_doi', treasure: null };
     this.buffs = {}; // {fire: expiryTime}
     this.cds = new Array(8).fill(0);
+    this.treasureCd = 0;
     this.combo = 0;
     this.comboTimer = 0;
     this.attackTimer = 0;
@@ -66,10 +68,12 @@ export class Player extends Entity {
     const s = statsFor(this.state);
     const w = ITEMS[this.equipment.weapon];
     const a = ITEMS[this.equipment.armor];
-    this.maxHp = s.maxHp;
-    this.maxMp = s.maxMp;
-    this.atk = s.atk + (w?.atk || 0);
-    this.def = s.def + (a?.def || 0);
+    const tr = ITEMS[this.equipment.treasure];
+    const petBonus = this.game.pet?.bonus?.() || { hp: 0, mp: 0, atk: 0 };
+    this.maxHp = s.maxHp + petBonus.hp;
+    this.maxMp = s.maxMp + (tr?.mpBonus || 0) + petBonus.mp;
+    this.atk = s.atk + (w?.atk || 0) + (tr?.atk || 0) + petBonus.atk;
+    this.def = s.def + (a?.def || 0) + (tr?.def || 0);
     this.speed = s.speed;
     this.level = this.state.realm + 1;
   }
@@ -112,20 +116,67 @@ export class Player extends Entity {
       return false;
     }
     const pill = breakthroughPill(this.state);
-    if (pill) this.inventory[pill]--;
-    this.state.realm++;
-    this.state.lv = 0;
-    this.state.xp = 0;
-    this.refreshStats();
-    this.hp = this.maxHp; this.mp = this.maxMp;
-    sfx('breakthrough');
-    vfx.pillar(this.pos.clone(), { color: 0xffe9a0, h: 16, life: 2 });
-    vfx.ring(this.pos.clone(), { color: 0xffe9a0, r1: 12, life: 1 });
-    this.game.hud.breakthroughFlash();
-    this.game.hud.toast(`ĐỘT PHÁ! Bước vào ${REALMS[this.state.realm].name}!`, 'gold');
-    if (this.state.realm === 1) this.game.hud.toast('Đã mở Ngự Kiếm Phi Hành (phím F)', 'gold');
-    this.game.hud.refreshPanels();
+    const finishBreakthrough = () => {
+      if (pill && this.inventory[pill] > 0) this.inventory[pill]--;
+      this.state.realm++;
+      this.state.lv = 0;
+      this.state.xp = 0;
+      this.refreshStats();
+      this.hp = this.maxHp; this.mp = this.maxMp;
+      sfx('breakthrough');
+      vfx.pillar(this.pos.clone(), { color: 0xffe9a0, h: 16, life: 2 });
+      vfx.ring(this.pos.clone(), { color: 0xffe9a0, r1: 12, life: 1 });
+      this.game.hud.breakthroughFlash();
+      this.game.hud.toast(`ĐỘT PHÁ! Bước vào ${REALMS[this.state.realm].name}!`, 'gold');
+      if (this.state.realm === 1) this.game.hud.toast('Đã mở Ngự Kiếm Phi Hành (phím F)', 'gold');
+      this.game.hud.refreshPanels();
+    };
+
+    if (tribulation.needsTribulation(this.state.realm + 1)) {
+      if (tribulation.active) {
+        this.game.hud.toast('Đang trong quá trình Độ Kiếp!');
+        return false;
+      }
+      this.game.hud.togglePanel(null);
+      tribulation.start(this.game, this.state.realm + 1, finishBreakthrough);
+      return true;
+    }
+
+    finishBreakthrough();
     return true;
+  }
+
+  castTreasure() {
+    const tid = this.equipment.treasure;
+    const it = tid ? ITEMS[tid] : null;
+    if (!it) {
+      this.game.hud.toast('Chưa trang bị Pháp Bảo (tìm trong Bí Cảnh hoặc Túi đồ).');
+      return;
+    }
+    if (this.treasureCd > 0) {
+      this.game.hud.toast(`Pháp Bảo đang hồi (${Math.ceil(this.treasureCd)}s).`);
+      return;
+    }
+    this.treasureCd = it.cd || 15;
+    sfx('treasure');
+    const t = performance.now() / 1000;
+    if (it.treasureEffect === 'shield') {
+      this.buffs.treasureShield = t + 6;
+      vfx.ring(this.pos.clone(), { color: 0xd8b04a, r1: 3.5, life: 0.9 });
+      this.game.hud.toast('🔔 Kim Chung Hộ Thể! Giảm 50% sát thương trong 6s', 'gold');
+    } else if (it.treasureEffect === 'mana') {
+      this.mp = Math.min(this.maxMp, this.mp + this.maxMp * 0.45);
+      this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.2);
+      vfx.burst(this.pos.clone().setY(this.pos.y + 1), { color: 0x4ad8ff, count: 20, speed: 4, size: 0.35, life: 0.7 });
+      this.game.hud.toast('🏺 Tụ Linh Hồ Lô: Hồi phục linh lực & khí huyết!', 'gold');
+    } else if (it.treasureEffect === 'thunder') {
+      const fwd = new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw)).multiplyScalar(5);
+      const target = this.pos.clone().add(fwd);
+      vfx.pillar(target, { color: 0xa875ff, h: 14, life: 1.0 });
+      areaDamage(this.game, target, 6.5, this.atk * 3.8 * this.skillMult(), 0xb983ff);
+      this.game.hud.toast('💠 Cửu Tiêu Thần Lôi giáng thế!', 'gold');
+    }
+    this.game.hud.updateBars(this);
   }
 
   startDodge() {

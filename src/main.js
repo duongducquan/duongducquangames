@@ -31,11 +31,6 @@ engine.setShadowFocus(new THREE.Vector3(0, 0, 0));
 const world = new World();
 world.build(engine.scene);
 
-// nạp model GLB (Soldier/Fox/CesiumMan từ three.js examples + Khronos, CC0)
-game.glbs = {};
-assets.loadReady(['Soldier', 'Fox', 'CesiumMan']).then(r => { game.glbs = r; });
-loadEnemyLib();
-
 const game = {
   engine, scene: engine.scene, world, vfx, ITEMS, QUESTS,
   player: null, npcs: [], enemies: [],
@@ -43,11 +38,15 @@ const game = {
   stats: newStats(),
   daily: { date: localDate(), counts: {}, claimed: {} },
   checkin: { streak: 0, lastDate: null },
-  pet: null,
+  pet: null, glbs: {},
   cameraYaw: Math.PI, camPitch: 0.35, camDist: 7.5, camSnap: false,
   volume: 0.5, state: 'menu', autosaveT: 20, trackerT: 0, shadowT: 0,
   hud: null, createdIslands: new Set()
 };
+
+// nạp model GLB (Soldier/Fox/CesiumMan từ three.js examples + Khronos, CC0)
+assets.loadReady(['Soldier', 'Fox', 'CesiumMan']).then(r => { game.glbs = r; });
+loadEnemyLib();
 setVolume(game.volume);
 
 // ---------- hành động game mà các module gọi ngược về ----------

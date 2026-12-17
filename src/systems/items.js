@@ -53,7 +53,24 @@ export const ITEMS = {
   bu_doi: { name: 'Bố Đối', type: 'armor', price: 40, def: 3, desc: 'Y phục vải thô.' },
   them_y: { name: 'Thâm Y Tu Sĩ', type: 'armor', price: 180, def: 10, desc: 'Y của đệ tử tu sĩ.' },
   hap_ky_y: { name: 'Hạp Ký Y', type: 'armor', price: 640, def: 26, desc: 'Y khắc phù văn hộ thể.' },
-  thien_cang_giap: { name: 'Thiên Cương Giáp', type: 'armor', price: 1600, def: 55, desc: 'Giáp của thiên binh.' }
+  thien_cang_giap: { name: 'Thiên Cương Giáp', type: 'armor', price: 1600, def: 55, desc: 'Giáp của thiên binh.' },
+
+  // pháp bảo (kích hoạt bằng phím R)
+  ho_than_chung: {
+    name: 'Hộ Thân Chung', type: 'treasure', price: 450, def: 12,
+    treasureEffect: 'shield', cd: 18, icon: '🔔',
+    desc: 'Pháp bảo hộ thể: tạo kim chung hộ thuẫn giảm 50% sát thương & kháng Lôi Kiếp trong 6s.'
+  },
+  tu_linh_ho_lo: {
+    name: 'Tụ Linh Hồ Lô', type: 'treasure', price: 520, mpBonus: 60,
+    treasureEffect: 'mana', cd: 16, icon: '🏺',
+    desc: 'Pháp bảo tụ linh: hồi tức thì 45% linh lực & 20% khí huyết.'
+  },
+  cuu_tieu_loi_an: {
+    name: 'Cửu Tiêu Lôi Ấn', type: 'treasure', price: 980, atk: 24,
+    treasureEffect: 'thunder', cd: 14, icon: '💠',
+    desc: 'Pháp bảo công kích: triệu hồi Cửu Tiêu Thần Lôi giáng xuống vùng phía trước.'
+  }
 };
 
 export function itemName(id) { return ITEMS[id] ? ITEMS[id].name : id; }
@@ -63,6 +80,7 @@ export function itemIcon(id) {
   if (it.icon) return it.icon;
   if (it.type === 'weapon') return it.weapon === 'sword' ? '🗡️' : it.weapon === 'saber' ? '🔪' : it.weapon === 'spear' ? '🔱' : it.weapon === 'fan' ? '🪭' : '🪄';
   if (it.type === 'armor') return '🥋';
+  if (it.type === 'treasure') return '🔮';
   if (it.type === 'herb') return '🌿';
   if (it.type === 'ore') return '💎';
   if (it.type === 'pill') return '💊';

@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="vi"><head>
+  <script type="module" src="/@vite/client"></script>
+
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>THẾ GIỚI TU TIÊN — Immortal Cultivation World</title>
+  <meta name="description" content="Game 3D thế giới mở tiên hiệp: tu luyện, chiến đấu, khám phá tám đảo tiên.">
+<style type="text/css" data-vite-dev-id="D:/TheGioiGames/src/style.css">/* THẾ GIỚI TU TIÊN — theme tiên hiệp: mực đen, vàng kim, giấy dó */
+* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0a08; }
+body { font-family: 'Noto Serif', 'Georgia', 'Times New Roman', serif; color: #e8dcc0; user-select: none; }
+#app { position: fixed; inset: 0; }
+canvas { display: block; }
+
+:root {
+  --gold: #d8b04a; --gold-dim: #8a7433; --ink: #14100b; --ink2: #1e1811;
+  --parch: #e8dcc0; --red: #c0392b; --blue: #3f7fbf; --green: #4a9e4a;
+}
+
+/* ---------- nút & khung chung ---------- */
+.btn {
+  display: inline-block; padding: 10px 26px; cursor: pointer; font-size: 17px; letter-spacing: 2px;
+  color: var(--parch); background: linear-gradient(180deg, #2b2317, #171209);
+  border: 1px solid var(--gold-dim); border-radius: 3px; transition: all .18s;
+}
+.btn:hover { border-color: var(--gold); color: #fff; box-shadow: 0 0 14px rgba(216,176,74,.35); }
+.btn.primary { border-color: var(--gold); color: var(--gold); text-shadow: 0 0 8px rgba(216,176,74,.5); }
+.btn.small { padding: 5px 12px; font-size: 13px; letter-spacing: 1px; }
+.btn.disabled { opacity: .4; pointer-events: none; }
+
+.screen { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 30; }
+.hidden { display: none !important; }
+
+/* ---------- màn hình chính ---------- */
+#menu-screen { background: radial-gradient(ellipse at 50% 30%, rgba(20,16,11,0) 0%, rgba(11,10,8,.9) 100%); }
+#menu-logo { text-align: center; margin-bottom: 40px; animation: glow 4s ease-in-out infinite; }
+#menu-logo h1 { font-size: clamp(40px, 8vw, 84px); letter-spacing: 14px; color: var(--gold); text-shadow: 0 0 30px rgba(216,176,74,.6), 0 2px 4px #000; font-weight: 700; }
+#menu-logo .sub { font-size: clamp(12px, 2vw, 18px); letter-spacing: 8px; color: #b0a184; margin-top: 10px; }
+#menu-logo .rule { width: 340px; height: 1px; margin: 18px auto; background: linear-gradient(90deg, transparent, var(--gold-dim), transparent); }
+#menu-buttons { display: flex; flex-direction: column; gap: 14px; width: 260px; }
+#menu-foot { position: absolute; bottom: 16px; font-size: 12px; color: #6b5f47; letter-spacing: 1px; }
+@keyframes glow { 0%,100% { opacity: 1; } 50% { opacity: .82; } }
+
+/* ---------- chọn nhân vật ---------- */
+#creation-screen { flex-direction: row; justify-content: space-between; align-items: stretch; background: linear-gradient(180deg, rgba(10,9,7,.25), rgba(10,9,7,.85)); z-index: 35; }
+.creation-col { width: 330px; padding: 20px 22px; background: rgba(16,13,9,.82); border-left: 1px solid #3a3122; backdrop-filter: blur(4px); overflow-y: auto; }
+.creation-col.right { border-left: none; border-right: 1px solid #3a3122; }
+.creation-col h2 { color: var(--gold); font-size: 20px; letter-spacing: 4px; text-align: center; padding-bottom: 10px; border-bottom: 1px solid #3a3122; margin-bottom: 14px; }
+.opt-group { margin-bottom: 16px; }
+.opt-group .label { font-size: 12px; letter-spacing: 2px; color: #9b8d6f; margin-bottom: 7px; }
+.opt-row { display: flex; flex-wrap: wrap; gap: 7px; }
+.opt {
+  padding: 6px 12px; font-size: 13px; cursor: pointer; border: 1px solid #3a3122; border-radius: 2px;
+  background: #17130d; color: #c9bb9c; transition: all .15s;
+}
+.opt:hover { border-color: var(--gold-dim); }
+.opt.sel { border-color: var(--gold); color: var(--gold); box-shadow: 0 0 10px rgba(216,176,74,.25) inset; }
+.swatch { width: 26px; height: 26px; border-radius: 50%; cursor: pointer; border: 2px solid #3a3122; }
+.swatch.sel { border-color: #fff; box-shadow: 0 0 8px rgba(255,255,255,.4); }
+#creation-name { width: 100%; padding: 9px 12px; background: #12100a; border: 1px solid #3a3122; color: var(--parch); font-size: 16px; font-family: inherit; letter-spacing: 1px; }
+#creation-name:focus { outline: none; border-color: var(--gold-dim); }
+#creation-stats { font-size: 13px; line-height: 1.9; color: #c9bb9c; border: 1px solid #2c2519; padding: 10px 14px; background: rgba(20,16,11,.5); }
+#creation-stats b { color: var(--gold); }
+#creation-confirm { width: 100%; margin-top: 18px; font-size: 18px; padding: 13px; }
+.creation-hint { text-align: center; color: #6b5f47; font-size: 12px; margin-top: 10px; }
+
+/* ---------- HUD ---------- */
+#hud { position: absolute; inset: 0; pointer-events: none; z-index: 20; }
+#hud > * { pointer-events: auto; }
+
+#status-frame {
+  position: absolute; top: 14px; left: 14px; width: 300px; padding: 10px 12px;
+  background: linear-gradient(180deg, rgba(20,16,11,.88), rgba(14,11,8,.82));
+  border: 1px solid #3a3122; border-radius: 3px;
+}
+#status-name { display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 6px; }
+#status-name .nm { color: var(--gold); letter-spacing: 1px; }
+#status-name .realm { color: #b0a184; font-size: 12px; }
+.bar { position: relative; height: 14px; background: #0d0b08; border: 1px solid #3a3122; border-radius: 2px; margin-bottom: 5px; overflow: hidden; }
+.bar .fill { position: absolute; inset: 0; transform-origin: left; transition: transform .25s; }
+.bar.hp .fill { background: linear-gradient(180deg, #d05448, #8e2f26); }
+.bar.mp .fill { background: linear-gradient(180deg, #4a86c8, #2a5a94); }
+.bar.xp { height: 7px; }
+.bar.xp .fill { background: linear-gradient(180deg, #d8b04a, #8a7433); }
+.bar .txt { position: absolute; inset: 0; font-size: 10px; line-height: 13px; text-align: center; color: #fff; text-shadow: 0 1px 2px #000; }
+
+#minimap-wrap { position: absolute; top: 14px; right: 14px; width: 180px; text-align: center; }
+#minimap { width: 180px; height: 180px; border: 1px solid var(--gold-dim); border-radius: 50%; background: rgba(14,11,8,.85); }
+#minimap-island { font-size: 13px; color: var(--gold); letter-spacing: 3px; margin-top: 4px; text-shadow: 0 0 8px rgba(216,176,74,.4); }
+
+#quest-tracker { position: absolute; top: 224px; right: 14px; width: 250px; padding: 10px 12px; background: rgba(14,11,8,.75); border: 1px solid #3a3122; border-radius: 3px; font-size: 12px; }
+#quest-tracker h4 { color: var(--gold); font-size: 12px; letter-spacing: 2px; margin-bottom: 6px; }
+#quest-tracker .q { margin-bottom: 8px; line-height: 1.5; }
+#quest-tracker .q .qn { color: var(--parch); }
+#quest-tracker .q .qo { color: #9b8d6f; font-size: 11px; }
+#quest-tracker .q .qo.done { color: var(--green); }
+
+#skillbar { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; }
+.skill-slot {
+  position: relative; width: 52px; height: 52px; border: 1px solid var(--gold-dim); border-radius: 4px;
+  background: radial-gradient(circle at 50% 30%, #2b2317, #14100b); cursor: pointer;
+  display: flex; align-items: center; justify-content: center; font-size: 24px;
+}
+.skill-slot .cd { position: absolute; inset: 0; background: rgba(0,0,0,.75); transform-origin: bottom; transform: scaleY(0); border-radius: 3px; }
+.skill-slot .key { position: absolute; top: 1px; left: 4px; font-size: 10px; color: #9b8d6f; }
+.skill-slot .mp { position: absolute; bottom: 1px; right: 4px; font-size: 9px; color: #4a86c8; }
+.skill-slot.nomana { filter: grayscale(.7) brightness(.7); }
+.skill-slot .glow { position: absolute; inset: -1px; border: 1px solid transparent; border-radius: 4px; }
+.skill-slot.ready .glow { border-color: rgba(216,176,74,.6); box-shadow: 0 0 10px rgba(216,176,74,.25); }
+
+#xp-label { position: absolute; bottom: 74px; left: 50%; transform: translateX(-50%); width: 470px; }
+#boss-frame { position: absolute; top: 20px; left: 50%; transform: translateX(-50%); width: 480px; text-align: center; }
+#boss-name { font-size: 16px; letter-spacing: 4px; color: #e0b0b0; text-shadow: 0 0 10px rgba(192,57,43,.6); margin-bottom: 5px; }
+#boss-frame .bar { height: 12px; }
+#boss-frame .bar .fill { background: linear-gradient(180deg, #a03030, #601818); }
+
+#interact-prompt { position: absolute; bottom: 24%; left: 50%; transform: translateX(-50%); padding: 7px 18px; background: rgba(14,11,8,.85); border: 1px solid var(--gold-dim); border-radius: 3px; font-size: 14px; color: var(--parch); }
+#interact-prompt b { color: var(--gold); }
+#center-hint { position: absolute; top: 46%; left: 50%; transform: translate(-50%,-50%); font-size: 15px; letter-spacing: 2px; color: #c9bb9c; background: rgba(14,11,8,.6); padding: 8px 20px; border-radius: 3px; }
+
+#toasts { position: absolute; top: 18%; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.toast { padding: 8px 22px; background: rgba(20,16,11,.9); border: 1px solid var(--gold-dim); border-radius: 3px; font-size: 14px; letter-spacing: 1px; color: var(--parch); animation: toastIn .3s ease-out; white-space: nowrap; }
+.toast.gold { color: var(--gold); border-color: var(--gold); text-shadow: 0 0 10px rgba(216,176,74,.5); }
+@keyframes toastIn { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; } }
+
+.dmg-num { position: absolute; font-weight: 700; font-size: 17px; text-shadow: 0 1px 3px #000; pointer-events: none; z-index: 25; }
+.dmg-num.player { color: #ff6a5a; font-size: 20px; }
+.dmg-num.heal { color: #6fe06f; }
+.dmg-num.crit { color: #ffd24a; font-size: 22px; }
+
+#hud-buttons { position: absolute; left: 14px; top: 120px; display: flex; flex-direction: column; gap: 8px; }
+.hbtn { width: 42px; height: 42px; border: 1px solid var(--gold-dim); border-radius: 4px; background: rgba(20,16,11,.85); color: var(--gold); font-size: 17px; display: flex; align-items: center; justify-content: center; cursor: pointer; font-family: inherit; }
+.hbtn:hover { border-color: var(--gold); }
+
+/* ---------- panels ---------- */
+.panel {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%);
+  width: min(680px, 94vw); max-height: 86vh; overflow-y: auto; z-index: 28;
+  background: linear-gradient(180deg, rgba(24,19,13,.97), rgba(15,12,8,.97));
+  border: 1px solid var(--gold-dim); border-radius: 4px; padding: 18px 22px;
+  box-shadow: 0 0 40px rgba(0,0,0,.7), 0 0 18px rgba(216,176,74,.12) inset;
+}
+.panel h3 { color: var(--gold); letter-spacing: 4px; font-size: 19px; text-align: center; margin-bottom: 14px; padding-bottom: 8px; border-bottom: 1px solid #3a3122; }
+.panel .close-x { position: absolute; top: 10px; right: 14px; color: #9b8d6f; cursor: pointer; font-size: 18px; }
+.panel .close-x:hover { color: var(--gold); }
+.panel::-webkit-scrollbar, .creation-col::-webkit-scrollbar { width: 6px; }
+.panel::-webkit-scrollbar-thumb, .creation-col::-webkit-scrollbar-thumb { background: #3a3122; }
+
+.grid-items { display: grid; grid-template-columns: repeat(auto-fill, 58px); gap: 8px; justify-content: center; }
+.item-cell { position: relative; width: 58px; height: 58px; border: 1px solid #3a3122; background: #12100a; border-radius: 3px; display: flex; align-items: center; justify-content: center; font-size: 26px; cursor: pointer; }
+.item-cell:hover { border-color: var(--gold-dim); }
+.item-cell .cnt { position: absolute; bottom: 2px; right: 4px; font-size: 11px; color: #c9bb9c; }
+.item-cell.equipped { border-color: var(--gold); box-shadow: 0 0 8px rgba(216,176,74,.3) inset; }
+#item-detail { margin-top: 12px; padding: 10px 14px; border: 1px solid #2c2519; background: rgba(20,16,11,.5); font-size: 13px; line-height: 1.7; min-height: 74px; }
+#item-detail b { color: var(--gold); }
+#item-detail .acts { margin-top: 8px; display: flex; gap: 10px; }
+
+.stat-line { display: flex; justify-content: space-between; padding: 4px 6px; font-size: 14px; border-bottom: 1px dashed #2c2519; }
+.stat-line span:last-child { color: var(--gold); }
+.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+
+.realm-step { padding: 7px 12px; margin-bottom: 6px; border: 1px solid #2c2519; border-radius: 3px; font-size: 14px; display: flex; justify-content: space-between; background: rgba(20,16,11,.4); }
+.realm-step.cur { border-color: var(--gold); color: var(--gold); text-shadow: 0 0 8px rgba(216,176,74,.4); }
+.realm-step.locked { opacity: .45; }
+.realm-step .lv { color: #9b8d6f; }
+
+.quest-item { padding: 10px 14px; border: 1px solid #2c2519; border-radius: 3px; margin-bottom: 10px; background: rgba(20,16,11,.4); }
+.quest-item .qn { color: var(--gold); font-size: 15px; margin-bottom: 4px; }
+.quest-item .qd { font-size: 13px; color: #c9bb9c; line-height: 1.6; }
+.quest-item .qr { font-size: 12px; color: #9b8d6f; margin-top: 4px; }
+.qtab { display: inline-block; padding: 5px 16px; cursor: pointer; font-size: 13px; color: #9b8d6f; border-bottom: 2px solid transparent; }
+.qtab.sel { color: var(--gold); border-color: var(--gold); }
+.ctabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid #2c2519; margin-bottom: 10px; }
+.ctab { padding: 6px 12px; cursor: pointer; font-size: 13px; color: #9b8d6f; border-bottom: 2px solid transparent; }
+.ctab:hover { color: #e8dcc0; }
+.ctab.sel { color: var(--gold); border-color: var(--gold); }
+
+#worldmap { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+.isle-card { width: 150px; padding: 12px; border: 1px solid #3a3122; border-radius: 3px; background: rgba(20,16,11,.5); text-align: center; cursor: pointer; }
+.isle-card:hover { border-color: var(--gold-dim); }
+.isle-card .ic { font-size: 30px; }
+.isle-card .nm { color: var(--gold); font-size: 14px; margin: 6px 0 4px; letter-spacing: 1px; }
+.isle-card .lv { font-size: 11px; color: #9b8d6f; }
+.isle-card.here { border-color: var(--gold); box-shadow: 0 0 12px rgba(216,176,74,.25); }
+.isle-card.locked { opacity: .45; }
+
+/* ---------- dialogue & shop ---------- */
+#dialogue-box { position: absolute; bottom: 90px; left: 50%; transform: translateX(-50%); width: min(620px, 92vw); z-index: 27; background: linear-gradient(180deg, rgba(24,19,13,.97), rgba(15,12,8,.97)); border: 1px solid var(--gold-dim); border-radius: 4px; padding: 16px 22px; }
+#dialogue-name { color: var(--gold); letter-spacing: 2px; font-size: 16px; margin-bottom: 8px; }
+#dialogue-text { font-size: 15px; line-height: 1.8; min-height: 52px; color: var(--parch); }
+#dialogue-opts { margin-top: 12px; display: flex; flex-direction: column; gap: 7px; }
+.dlg-opt { padding: 8px 14px; border: 1px solid #3a3122; border-radius: 3px; cursor: pointer; font-size: 14px; color: #c9bb9c; background: rgba(20,16,11,.5); }
+.dlg-opt:hover { border-color: var(--gold); color: var(--gold); }
+.shop-row { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-bottom: 1px dashed #2c2519; font-size: 14px; }
+.shop-row .ic { font-size: 24px; width: 30px; text-align: center; }
+.shop-row .info { flex: 1; }
+.shop-row .info .d { font-size: 11px; color: #9b8d6f; }
+.shop-row .price { color: var(--gold); width: 80px; text-align: right; }
+
+/* ---------- cài đặt / menu tạm dừng ---------- */
+#settings-panel .set-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 4px; font-size: 15px; border-bottom: 1px dashed #2c2519; }
+#settings-panel input[type=range] { width: 180px; accent-color: var(--gold); }
+#death-screen { background: rgba(8,4,4,.82); z-index: 40; }
+#death-screen h1 { color: #c0392b; font-size: 52px; letter-spacing: 12px; text-shadow: 0 0 30px rgba(192,57,43,.7); margin-bottom: 24px; }
+#victory-screen { background: rgba(8,7,4,.85); z-index: 40; }
+#victory-screen h1 { color: var(--gold); font-size: 46px; letter-spacing: 10px; text-shadow: 0 0 34px rgba(216,176,74,.8); margin-bottom: 16px; }
+#victory-screen p { color: var(--parch); line-height: 2; text-align: center; max-width: 560px; margin-bottom: 24px; }
+
+/* ---------- cảnh giới đột phá ---------- */
+#breakthrough-flash { position: absolute; inset: 0; z-index: 45; pointer-events: none; opacity: 0; background: radial-gradient(circle at 50% 60%, rgba(216,176,74,.9), rgba(216,176,74,0) 70%); }
+#breakthrough-flash.go { animation: btFlash 2.2s ease-out; }
+@keyframes btFlash { 0% { opacity: 0; } 25% { opacity: 1; } 100% { opacity: 0; } }
+
+/* ---------- touch ---------- */
+#touch-ui { position: absolute; inset: 0; pointer-events: none; z-index: 22; display: none; }
+body.touch #touch-ui { display: block; }
+#joy-zone { position: absolute; left: 0; bottom: 0; width: 45%; height: 55%; pointer-events: auto; }
+#joy-base { position: absolute; width: 110px; height: 110px; border: 2px solid rgba(216,176,74,.4); border-radius: 50%; background: rgba(20,16,11,.35); display: none; }
+#joy-knob { position: absolute; width: 48px; height: 48px; border-radius: 50%; background: rgba(216,176,74,.55); }
+#touch-btns { position: absolute; right: 12px; bottom: 16px; display: grid; grid-template-columns: repeat(3, 62px); gap: 10px; pointer-events: auto; }
+.tbtn { width: 62px; height: 62px; border-radius: 50%; border: 2px solid rgba(216,176,74,.5); background: rgba(20,16,11,.6); color: var(--parch); font-size: 13px; display: flex; align-items: center; justify-content: center; font-family: inherit; }
+.tbtn:active { background: rgba(216,176,74,.35); }
+.tbtn.big { width: 78px; height: 78px; font-size: 16px; border-color: var(--gold); }
+
+#loading-fade { position: absolute; inset: 0; background: #0b0a08; z-index: 50; pointer-events: none; opacity: 0; transition: opacity .45s; }
+#loading-fade.on { opacity: 1; pointer-events: auto; }
+
+@media (max-width: 900px) {
+  #status-frame { width: 220px; transform: scale(.9); transform-origin: top left; }
+  #minimap-wrap { transform: scale(.75); transform-origin: top right; }
+  #quest-tracker { display: none; }
+  .creation-col { width: 260px; padding: 14px; }
+  #skillbar { gap: 5px; bottom: 100px; }
+  .skill-slot { width: 44px; height: 44px; font-size: 20px; }
+  #xp-label { width: 320px; bottom: 152px; }
+  body.touch #hud-buttons { display: none; }
+}
+</style></head>
+<body>
+  <div id="app"><canvas data-engine="three.js r170" width="762" height="484" style="display: block; width: 762px; height: 484px;"></canvas></div>
+  <script type="module" src="/src/main.js?t=1797511390210"></script>
+
+
+<div id="creation-screen" class="screen hidden">
+      <div class="creation-col">
+        <h2>DIỆN MẠO ĐẠO HỮU</h2>
+        <div id="creation-stats">
+      <b>Nam tu sĩ · Kiếm</b><br>
+      Cảnh giới khởi đầu: <b>Luyện Khí · Tầng 1</b><br>
+      Khí huyết: <b>100</b> · Linh lực: <b>60</b><br>
+      Công kích: <b>12 (+6 Thiết Kiếm)</b> · Phòng thủ: <b>4</b><br>
+      Tốc độ: <b>5.2</b> · Linh thạch: <b>30</b><br>
+      Túi khởi đầu: Hồi Nguyên Đan ×3, Phá Cảnh Đan ×1</div>
+        <div class="creation-hint">Kéo chuột trên nền để xoay nhân vật 360°</div>
+      </div>
+      <div class="creation-col right">
+        <h2>TẠO NHÂN VẬT</h2>
+        <div class="opt-group"><div class="label">GIỚI TÍNH</div><div class="opt-row" data-k="gender">
+          <span class="opt sel" data-v="male">Nam tu sĩ</span><span class="opt" data-v="female">Nữ tu sĩ</span></div></div>
+        <div class="opt-group"><div class="label">KIỂU TÓC</div><div class="opt-row" data-k="hair">
+          <span class="opt sel" data-v="long">Thả dài</span><span class="opt " data-v="bun">Búi cổ</span><span class="opt " data-v="ponytail">Đuôi ngựa</span><span class="opt " data-v="short">Ngắn gọn</span><span class="opt " data-v="bald">Cạo trọc</span></div></div>
+        <div class="opt-group"><div class="label">MÀU TÓC</div><div class="opt-row" data-k="hairColor">
+          <span class="swatch sel" data-v="1710626" style="background:#1a1a22"></span><span class="swatch " data-v="4861466" style="background:#4a2e1a"></span><span class="swatch " data-v="9067050" style="background:#8a5a2a"></span><span class="swatch " data-v="13153428" style="background:#c8b494"></span><span class="swatch " data-v="14211296" style="background:#d8d8e0"></span><span class="swatch " data-v="6957626" style="background:#6a2a3a"></span><span class="swatch " data-v="2771562" style="background:#2a4a6a"></span><span class="swatch " data-v="3828282" style="background:#3a6a3a"></span></div></div>
+        <div class="opt-group"><div class="label">MÀU TRANG PHỤC</div><div class="opt-row" data-k="robeColor">
+          <span class="swatch sel" data-v="7241630" style="background:#6e7f9e"></span><span class="swatch " data-v="9058874" style="background:#8a3a3a"></span><span class="swatch " data-v="3828298" style="background:#3a6a4a"></span><span class="swatch " data-v="5917322" style="background:#5a4a8a"></span><span class="swatch " data-v="13153418" style="background:#c8b48a"></span><span class="swatch " data-v="3820122" style="background:#3a4a5a"></span><span class="swatch " data-v="9071146" style="background:#8a6a2a"></span><span class="swatch " data-v="14737640" style="background:#e0e0e8"></span></div></div>
+        <div class="opt-group"><div class="label">MÀU NỈT / ĐAI</div><div class="opt-row" data-k="trimColor">
+          <span class="swatch sel" data-v="14200906" style="background:#d8b04a"></span><span class="swatch " data-v="12597547" style="background:#c0392b"></span><span class="swatch " data-v="4161471" style="background:#3f7fbf"></span><span class="swatch " data-v="4890186" style="background:#4a9e4a"></span><span class="swatch " data-v="15261904" style="background:#e8e0d0"></span><span class="swatch " data-v="9063624" style="background:#8a4cc8"></span></div></div>
+        <div class="opt-group"><div class="label">VŨ KHÍ BAN ĐẦU</div><div class="opt-row" data-k="weapon">
+          <span class="opt sel" data-v="sword">Kiếm</span><span class="opt " data-v="saber">Đao</span><span class="opt " data-v="spear">Thương</span><span class="opt " data-v="fan">Phiến</span><span class="opt " data-v="staff">Trượng</span><span class="opt " data-v="none">Không mang</span></div></div>
+        <div class="opt-group"><div class="label">ĐẠO HIỆU</div>
+          <div style="display:flex;gap:8px">
+            <input id="creation-name" maxlength="14" placeholder="Nhập tên nhân vật...">
+            <button class="btn small" id="creation-rand" title="Tên ngẫu nhiên">🎲</button>
+          </div></div>
+        <button class="btn primary" id="creation-confirm">BƯỚC VÀO THẾ GIỚI TU TIÊN</button>
+        <div class="creation-hint">Vũ khí hiển thị theo lựa chọn — chỉ số khởi đầu như nhau (Thiết Kiếm +6 công kích).</div>
+      </div></div><div id="login-screen" class="screen hidden">
+      <div style="background:rgba(12,14,19,.86);backdrop-filter:blur(8px);border:1px solid var(--gold-dim);border-radius:8px;padding:26px 32px;min-width:350px;max-width:420px;width:92vw;box-shadow:0 0 44px rgba(0,0,0,.75)">
+        <h2 style="color:var(--gold);text-align:center;letter-spacing:4px;margin:0 0 4px">THẾ GIỚI TU TIÊN</h2>
+        <div id="login-sub" style="text-align:center;color:#9b8d6f;font-size:13px;margin-bottom:18px">Đăng nhập tài khoản · Bản chơi đơn offline</div>
+        <div id="login-body"></div>
+      </div>
+      <div id="login-foot" style="position:absolute;bottom:14px;color:#6b5f47;font-size:12px;text-align:center;padding:0 12px">
+        Lưu trữ IndexedDB &amp; localStorage · Mật khẩu được băm, không lưu dạng văn bản
+      </div></div><div id="menu-screen" class="screen">
+      <div id="menu-logo">
+        <h1>THẾ GIỚI TU TIÊN</h1>
+        <div class="sub">IMMORTAL CULTIVATION WORLD</div>
+        <div class="rule"></div>
+        <div style="color:#9b8d6f;font-size:14px;letter-spacing:2px">Ngự kiếm thiên địa · Tu luyện vô tận</div>
+      </div>
+      <div id="menu-buttons">
+        <button class="btn primary" id="menu-new">BẮT ĐẦU TU LUYỆN</button>
+        <button class="btn hidden" id="menu-continue">TIẾP TỤC HÀNH TRÌNH</button>
+        <button class="btn hidden" id="menu-reset">XÓA LƯU LIỆU</button>
+      </div>
+      <div id="menu-foot">Game 3D tiên hiệp · Chạy trên trình duyệt · Bàn phím + chuột, hỗ trợ cảm ứng</div></div></body></html>
