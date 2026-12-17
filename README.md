@@ -17,12 +17,13 @@ npm run preview    # chạy thử bản build
 
 | Phím | Hành động |
 |---|---|
-| WASD / mũi tên | Di chuyển |
-| Chuột | Xoay camera (nhấp màn hình để khóa chuột) |
+| Chuột trái | Click đất: đi tới điểm click · Click địch: tự đi tới rồi đánh |
+| WASD / mũi tên | Di chuyển (huỷ điểm đến đang đi) |
+| Giữ chuột phải + kéo | Xoay camera |
 | Lăn chuột | Zoom |
 | Space | Nhảy / bay lên khi ngự kiếm |
 | Shift | Chạy nhanh |
-| Chuột trái | Tấn công thường (combo 3 đòn) |
+| Chuột trái | Tấn công thường (combo 3 đòn) — click địch thì tự đi tới và đánh liên tiếp |
 | 1 – 8 | Kỹ năng (Kiếm Khí, Chấn Sơn, Hỏa Cầu, Băng Long, Thiên Lôi, Phong Quyển, Khốn Long Trận, Thuấn Di) |
 | Q | Né tránh / hạ thấp độ cao khi bay |
 | E | Tương tác (NPC, rương, linh thảo, khoáng) |

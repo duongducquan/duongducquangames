@@ -289,6 +289,7 @@ game.onPlayerDeath = () => {
     p.dead = false;
     p.hp = p.maxHp * 0.5;
     p.mp = p.maxMp * 0.5;
+    p.moveTarget = null; p.attackTarget = null; p.pendingAttack = false;
     const isl = world.islands.get(p.islandKey);
     p.pos.set(isl.def.center.x, 0, isl.def.center.z + 20);
     p.pos.y = world.heightAt(p.pos.x, p.pos.z) + 1;
@@ -473,6 +474,11 @@ engine.onTick(dt => {
   for (const e of game.enemies) if (e.islandKey === world.currentKey) e.update(dt, p);
   vfx.update(dt);
   updateCamera(dt);
+  if (clickRing.visible) {
+    clickRing.material.opacity -= dt * 1.4;
+    clickRing.scale.multiplyScalar(1 + dt * 1.2);
+    if (clickRing.material.opacity <= 0) clickRing.visible = false;
+  }
   updateHud(dt);
   game.autosaveT -= dt;
   if (game.autosaveT <= 0) {
@@ -492,19 +498,47 @@ input.onEscape = () => {
   game.hud.togglePanel('settings');
 };
 
-input.onLockChange = (locked) => {
-  if (game.state !== 'playing' || !game.hud) return;
-  const dlg = document.querySelector('#dialogue-box');
-  const uiOpen = game.hud.openPanelName !== null || (dlg && !dlg.classList.contains('hidden'));
-  if (!locked && !uiOpen) game.hud.centerHint('Nhấp vào màn hình để khóa chuột · WASD di chuyển · Chuột trái tấn công');
-  else game.hud.centerHint(null);
-};
+// ---------- click-to-move: chuột trái đi / đánh, giữ chuột phải xoay camera ----------
+const raycaster = new THREE.Raycaster();
+const ndc = new THREE.Vector2();
+const clickRing = new THREE.Mesh(
+  new THREE.RingGeometry(0.45, 0.72, 26),
+  new THREE.MeshBasicMaterial({ color: 0xffd873, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false })
+);
+clickRing.rotation.x = -Math.PI / 2;
+clickRing.visible = false;
+engine.scene.add(clickRing);
 
-addEventListener('mousedown', e => {
-  if (game.state !== 'playing' || input.locked || !game.hud) return;
-  if (e.target.closest('#hud, .panel, #dialogue-box, #death-screen, #victory-screen')) return;
-  input.requestLock();
-});
+function showClickRing(pt) {
+  clickRing.position.set(pt.x, pt.y + 0.06, pt.z);
+  clickRing.scale.setScalar(1);
+  clickRing.material.opacity = 0.85;
+  clickRing.visible = true;
+}
+
+input.onLeftDown = (e) => {
+  const p = game.player;
+  if (game.state !== 'playing' || !p || p.dead) return;
+  ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  raycaster.setFromCamera(ndc, engine.camera);  // trúng địch → đi tới và đánh; đang bay thì chỉ bay tới chỗ đó
+  const foes = game.enemies.filter(en => en.islandKey === world.currentKey && en.hp > 0);
+  const hitFoe = foes.length ? raycaster.intersectObjects(foes.map(en => en.view.group), true)[0] : null;
+  if (hitFoe) {
+    if (p.flying) { p.setMoveTarget(hitFoe.point.x, hitFoe.point.z); showClickRing(hitFoe.point); return; }
+    const foe = foes.find(en => { let q = hitFoe.object; while (q) { if (q === en.view.group) return true; q = q.parent; } return false; });
+    if (foe) { p.setAttackTarget(foe); input.attackEdge = true; return; }
+  }
+  const hits = raycaster.intersectObject(world.currentIsland().group, true);
+  if (hits.length) {
+    const pt = hits[0].point;
+    const dx = pt.x - p.pos.x, dz = pt.z - p.pos.z;
+    const d = Math.hypot(dx, dz) || 1;
+    const dist = Math.max(d, 1.5); // click sát chân vẫn bước hẳn một bước, không có vùng chết
+    const tx = p.pos.x + dx / d * dist, tz = p.pos.z + dz / d * dist;
+    p.setMoveTarget(tx, tz);
+    showClickRing(new THREE.Vector3(tx, pt.y, tz));
+  }
+};
 
 // ---------- các màn hình ----------
 async function startGame(look, name, saved) {
@@ -552,10 +586,10 @@ async function startGame(look, name, saved) {
   game.camPitch = 0.35;
   game.camSnap = true;
   game.state = 'playing';
-  window.__dbg = { game, world }; // debug/smoke test: teleport + soi scene
+  window.__dbg = { game, world, cam: engine.camera, input, ray: raycaster }; // debug/smoke test: teleport + soi scene
   game.autosaveT = 20;
   game.hud.toast(`Chào mừng, ${game.player.name}!`, 'gold');
-  game.hud.centerHint('Nhấp vào màn hình để khóa chuột · WASD di chuyển · E tương tác');
+  game.hud.centerHint('Chuột trái: đi tới điểm click / đánh địch · Giữ chuột phải kéo: xoay camera · WASD vẫn dùng được · E tương tác');
   setTimeout(() => game.hud?.centerHint(null), 5000);
 }
 

@@ -55,6 +55,10 @@ export class Player extends Entity {
     this.meditating = false;
     this.dead = false;
     this.deathTimer = 0;
+    this.moveTarget = null;   // click-to-move: {x, z} điểm đến
+    this.attackTarget = null; // địch được click: đi tới rồi đánh
+    this.pendingAttack = false;
+    this.autoRun = false;
     this.islandKey = saved?.island || 'tantu';
 
     // ngự kiếm: lưỡi kiếm dưới chân khi bay
@@ -205,6 +209,18 @@ export class Player extends Entity {
     this.dodgeDir = dir;
   }
 
+  setMoveTarget(x, z) {
+    this.moveTarget = { x, z };
+    this.attackTarget = null;
+    this.pendingAttack = false;
+  }
+
+  setAttackTarget(en) {
+    this.attackTarget = en;
+    this.moveTarget = null;
+    this.pendingAttack = true;
+  }
+
   moveInput() {
     const cam = this.game.cameraYaw;
     const f = new THREE.Vector3(-Math.sin(cam), 0, -Math.cos(cam));
@@ -266,8 +282,31 @@ export class Player extends Entity {
     // ---- di chuyển ----
     const busy = this.attackTimer > 0 || this.skillTimer > 0;
     const mv = this.moveInput();
+    // click-to-move: bấm WASD/joystick thì huỷ điểm đến; không có input thì tự đi theo click
+    this.autoRun = false;
+    if (mv.lengthSq() > 0.01) {
+      this.moveTarget = null;
+      this.attackTarget = null;
+      this.pendingAttack = false;
+    } else {
+      let dir = null, run = false;
+      const en = this.attackTarget;
+      if (en) {
+        if (en.hp <= 0 || en.dead) { this.attackTarget = null; this.pendingAttack = false; }
+        else {
+          const dx = en.pos.x - this.pos.x, dz = en.pos.z - this.pos.z, d = Math.hypot(dx, dz);
+          if (d > 2.9) { dir = new THREE.Vector3(dx / d, 0, dz / d); run = d > 7; }
+          else this.faceTo(en.pos, dt, 12); // đứng trong tầm rồi thì xoay mặt về địch cho đòn trúng
+        }
+      } else if (this.moveTarget) {
+        const dx = this.moveTarget.x - this.pos.x, dz = this.moveTarget.z - this.pos.z, d = Math.hypot(dx, dz);
+        if (d < 0.5) this.moveTarget = null;
+        else { dir = new THREE.Vector3(dx / d, 0, dz / d); run = d > 6; }
+      }
+      if (dir && !this.meditating && this.dodgeTimer <= 0) { mv.copy(dir); this.autoRun = run; }
+    }
     const moving = mv.lengthSq() > 0.01 && !this.meditating;
-    const running = input.down('run') || (input.touchRun ?? false);
+    const running = input.down('run') || (input.touchRun ?? false) || this.autoRun;
     const spd = (this.flying ? this.speed * 2.6 : this.speed * (running ? 1.9 : 1)) * (busy ? 0.35 : 1) * (this.meditating ? 0 : 1) * (this.dodgeTimer > 0 ? 0.2 : 1);
 
     if (moving) {
@@ -314,7 +353,19 @@ export class Player extends Entity {
 
     // ---- tấn công thường ----
     if (input.pressed('attack') && !this.flying && !this.meditating && this.skillTimer <= 0 && this.dodgeTimer <= 0) {
-      this.doAttack();
+      const foe = this.attackTarget;
+      const foeFar = foe && foe.hp > 0 && !foe.dead
+        && Math.hypot(foe.pos.x - this.pos.x, foe.pos.z - this.pos.z) > 2.9;
+      if (foeFar) this.pendingAttack = true; // mới click địch từ xa — tới nơi sẽ đánh
+      else this.doAttack();
+    }
+    // tới gần mục tiêu đã click thì tự đánh
+    if (this.pendingAttack && this.attackTarget && !this.flying && this.skillTimer <= 0 && this.dodgeTimer <= 0 && this.attackTimer <= 0) {
+      const en = this.attackTarget;
+      if (en.hp > 0 && !en.dead && Math.hypot(en.pos.x - this.pos.x, en.pos.z - this.pos.z) <= 2.9) {
+        this.pendingAttack = false;
+        this.doAttack();
+      }
     }
 
     // ---- kỹ năng ----

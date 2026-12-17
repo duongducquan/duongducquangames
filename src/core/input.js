@@ -1,5 +1,4 @@
 // Input thống nhất: bàn phím/chuột + touch cùng một bảng tên hành động.
-import { isTouchDevice } from './device.js';
 
 const KEYMAP = {
   KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down',
@@ -20,10 +19,12 @@ class Input {
     this.wheel = 0;
     this.mouseHeld = false;
     this.attackEdge = false;
+    this.rmb = false;
     this.locked = false;
     this.enabled = true;
     this.onEscape = null;
     this.onLockChange = null;
+    this.onLeftDown = null;
 
     addEventListener('keydown', e => {
       const tag = document.activeElement?.tagName;
@@ -45,17 +46,27 @@ class Input {
 
     addEventListener('mousedown', e => {
       if (!this.enabled) return;
-      if (e.button === 0 && this.locked) {
+      if (e.target?.tagName !== 'CANVAS') return;
+      if (e.button === 0) {
         this.mouseHeld = true;
-        this.attackEdge = true;
-      }
+        if (this.onLeftDown) this.onLeftDown(e); // click-to-move: main quyết định đi hay đánh
+      } else if (e.button === 2) this.rmb = true;
     });
-    addEventListener('mouseup', e => { if (e.button === 0) this.mouseHeld = false; });
+    addEventListener('mouseup', e => {
+      if (e.button === 0) this.mouseHeld = false;
+      if (e.button === 2) this.rmb = false;
+    });
+    addEventListener('contextmenu', e => { if (e.target?.tagName === 'CANVAS') e.preventDefault(); });
     addEventListener('mousemove', e => {
       if (this.locked) {
         this.mouseDX += e.movementX || 0;
         this.mouseDY += e.movementY || 0;
+      } else if (this.rmb) {
+        // kéo chuột phải không cần khóa chuột: lấy delta clientX/Y
+        this.mouseDX += e.clientX - (this._lx ?? e.clientX);
+        this.mouseDY += e.clientY - (this._ly ?? e.clientY);
       }
+      this._lx = e.clientX; this._ly = e.clientY;
     });
     addEventListener('wheel', e => { this.wheel += e.deltaY; }, { passive: true });
     document.addEventListener('pointerlockchange', () => {
@@ -66,8 +77,7 @@ class Input {
   }
 
   requestLock() {
-    const cv = document.querySelector('#app canvas');
-    if (cv && !this.locked && !isTouchDevice()) cv.requestPointerLock();
+    // click-to-move: giữ con trỏ hiển thị, không khóa chuột nữa
   }
 
   // --- API dùng chung ---
