@@ -2,3 +2,5 @@ node_modules/
 dist/
 .page-*.log
 .page-dom.html
+public/models/**/*.gltf
+public/models/**/*.bin
