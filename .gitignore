@@ -4,3 +4,4 @@ dist/
 .page-dom.html
 public/models/**/*.gltf
 public/models/**/*.bin
+_model-backup/

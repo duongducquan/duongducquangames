@@ -52,7 +52,13 @@ const game = {
 };
 
 // nạp model GLB (Soldier/Fox/CesiumMan từ three.js examples + Khronos, CC0)
-assets.loadReady(['Soldier', 'Fox', 'CesiumMan', 'nam', 'home_a', 'home_b', 'tavern', 'market', 'tower_a']).then(r => {
+assets.loadReady([
+  'Soldier', 'Fox', 'CesiumMan', 'nam',
+  'home_a', 'home_b', 'tavern', 'market', 'tower_a',
+  'sack', 'barrel', 'crate_A_big', 'crate_A_small', 'pallet', 'resource_lumber', 'resource_stone', 'wheelbarrow', 'tent', 'weaponrack',
+  'mountain_A_grass_trees', 'mountain_B_grass_trees', 'mountain_C_grass_trees', 'cloud_big', 'cloud_small',
+  'trees_A_medium', 'trees_B_medium', 'tree_single_A', 'tree_single_B', 'rock_single_A', 'rock_single_B', 'rock_single_C', 'waterlily_A', 'waterplant_A'
+]).then(r => {
   game.glbs = r;
   if (typeof stage !== 'undefined') stage.setGlbs(r);
   // nhà cửa mọi đảo -> model GLB nhiều tầng (KayKit CC0); lỗi model vẫn có hộp fallback

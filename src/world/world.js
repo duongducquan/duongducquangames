@@ -479,7 +479,10 @@ export class World {
   }
 
   // hòn đảo linh nhỏ bay lơ lửng kèm thác đổ xuống hư không
+  // islet GLB: cityGlb thay mesh thủ tục bằng model núi/mây (đánh dấu bằng name)
   _makeIslets(island, def) {
+    this.isletSlots ||= {};
+    this.isletSlots[def.key] = [];
     const rng = makeRng(def.seed * 71 + 17);
     // cụm đảo bay lớn — nhấp nhô, thác treo ngược (đảo to có 3 cụm)
     const bigN = def.radius >= 900 ? 3 : 1;
@@ -489,13 +492,16 @@ export class World {
       const g = new THREE.Group();
       const s = 4.5 + rng() * 3.5;
       const rock = new THREE.Mesh(rockGeometry(), new THREE.MeshLambertMaterial({ vertexColors: true }));
+      rock.name = 'isoRock';
       rock.scale.set(s, s * 1.6, s);
       rock.rotation.y = rng() * Math.PI;
       g.add(rock);
       const cap = new THREE.Mesh(new THREE.CylinderGeometry(s * 0.72, s * 0.5, 1.1, 9), new THREE.MeshLambertMaterial({ color: 0x6faa50 }));
+      cap.name = 'isoCap';
       cap.position.y = s * 0.62;
       g.add(cap);
       const pine = new THREE.Mesh(treeGeometry('pine'), new THREE.MeshLambertMaterial({ vertexColors: true }));
+      pine.name = 'isoPine';
       pine.scale.setScalar(1.6 + rng() * 1.2);
       pine.position.y = s * 0.62 + 0.5;
       g.add(pine);
@@ -509,21 +515,25 @@ export class World {
       const baseY = island.heightAt(x, z) + 24 + rng() * 14;
       g.position.set(x, baseY, z);
       island.group.add(g);
-      this.islets.push({ g, baseY, phase: rng() * Math.PI * 2, fall });
+      this.islets.push({ g, baseY, phase: rng() * Math.PI * 2, fall, s });
     }
 
     // trường đảo bay nhỏ instanced — đại đảo ~100 hòn, đảo nhỏ 6-18
     const n = def.radius >= 900 ? 100 : (def.radius >= 300 ? 18 : 6);
     const cGeo = new THREE.CylinderGeometry(0.72, 0.5, 1.1, 9);
     const rockI = new THREE.InstancedMesh(rockGeometry(), new THREE.MeshLambertMaterial({ vertexColors: true }), n);
+    rockI.name = 'isoSmallRock';
     const capI = new THREE.InstancedMesh(cGeo, new THREE.MeshLambertMaterial({ color: 0x6faa50 }), n);
+    capI.name = 'isoSmallCap';
     const pineI = new THREE.InstancedMesh(treeGeometry('pine'), new THREE.MeshLambertMaterial({ vertexColors: true }), n);
+    pineI.name = 'isoSmallPine';
     for (let i = 0; i < n; i++) {
       const a = rng() * Math.PI * 2, r = def.radius * (0.25 + rng() * 0.55);
       const x = Math.cos(a) * r, z = Math.sin(a) * r;
       const s = 2.6 + rng() * 4.2;
       const y = island.heightAt(x, z) + 16 + rng() * 40;
       const rot = rng() * Math.PI * 2;
+      this.isletSlots[def.key].push({ x, y, z, s, rot });
       const m = (px, py, pz, sx, sy, sz, ry) => new THREE.Matrix4().compose(
         new THREE.Vector3(px, py, pz),
         new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, 0)),
@@ -652,6 +662,31 @@ export class World {
         if (rng() < 0.3) continue;
         addHouse(x + rng() * 6, z - 14 - rng() * 3, 0);
         addHouse(x + rng() * 6, z + 14 + rng() * 3, Math.PI);
+      }
+    }
+
+    // đồ GLB sau mỗi nhà (thùng, bao, cọc gỗ...) + chợ lều quanh quảng trường
+    const PROP_KINDS = ['barrel', 'sack', 'crate_A_big', 'crate_A_small', 'pallet', 'resource_lumber', 'resource_stone', 'wheelbarrow', 'weaponrack'];
+    for (const h of placed) {
+      const n2 = rng() < 0.55 ? 1 : rng() < 0.5 ? 2 : 0;
+      for (let i = 0; i < n2; i++) {
+        const a = rng() * Math.PI * 2, d = 3.6 + rng() * 2.6;
+        const px = h.x + Math.cos(a) * d, pz = h.z + Math.sin(a) * d;
+        if (Math.hypot(px, pz + 150) < 50) continue;
+        if (island.heightAt(px, pz) < 0.5) continue;
+        if (this._nearStreet(def.city, px, pz, 4)) continue;
+        for (const np of def.npcs) if (Math.hypot(np.x - px, np.z - pz) < 4) continue;
+        def.structures.push({ t: 'glbProp', x: px, z: pz, ry: rng() * Math.PI * 2, a: { kind: PROP_KINDS[(rng() * PROP_KINDS.length) | 0], s: 0.9 + rng() * 0.35 } });
+      }
+    }
+    const STALL = [['tent', 0], ['barrel', 1.9], ['crate_A_big', -1.9], ['sack', 0.9], ['weaponrack', -0.9], ['barrel', 2.6]];
+    for (let k = 0; k < 6; k++) {
+      const a = -2.5 + k * 0.42, R2 = 50 + (k % 2) * 3;
+      const cx = Math.cos(a) * R2, cz = -150 + Math.sin(a) * R2;
+      if (island.heightAt(cx, cz) < 0.5) continue;
+      for (const [kind, off] of STALL) {
+        const ox = Math.cos(a + Math.PI / 2) * off, oz = Math.sin(a + Math.PI / 2) * off;
+        def.structures.push({ t: 'glbProp', x: cx + ox, z: cz + oz, ry: a + Math.PI / 2, a: { kind, s: kind === 'tent' ? 1.5 : 1 } });
       }
     }
 

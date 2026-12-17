@@ -280,6 +280,102 @@ export function house(w = 3, d = 3, h = 2.2, wall = 0xc9b490, roof = 0x4a4a52) {
   return g;
 }
 
+export function cultivationTable(color = 0x7fb4a0) {
+  const g = new THREE.Group();
+  const wood = solidMat(0x493525), stone = solidMat(0x77786f);
+  const top = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.2, 1.25), stone);
+  top.position.y = 0.95; top.castShadow = top.receiveShadow = true; g.add(top);
+  for (const x of [-0.95, 0.95]) for (const z of [-0.42, 0.42]) {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.9, 0.16), wood);
+    leg.position.set(x, 0.45, z); leg.castShadow = true; g.add(leg);
+  }
+  const orb = new THREE.Mesh(new THREE.IcosahedronGeometry(0.22, 1), new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.45, roughness: 0.25 }));
+  orb.position.set(0, 1.26, 0); g.add(orb);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.025, 6, 24), new THREE.MeshBasicMaterial({ color }));
+  ring.position.set(0, 1.26, 0); ring.rotation.x = Math.PI / 2; g.add(ring);
+  for (const x of [-0.58, 0.58]) {
+    const cushion = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.38, 0.16, 12), solidMat(x < 0 ? 0x547d73 : 0x8b6446));
+    cushion.position.set(x, 0.08, 1.05); cushion.castShadow = true; g.add(cushion);
+  }
+  return g;
+}
+
+export function swordRack() {
+  const g = new THREE.Group();
+  const wood = solidMat(0x503722), steel = new THREE.MeshStandardMaterial({ color: 0xc7d7d8, metalness: 0.78, roughness: 0.25 });
+  for (const x of [-0.9, 0.9]) {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.55, 0.16), wood);
+    post.position.set(x, 0.78, 0); post.castShadow = true; g.add(post);
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.12, 0.4), wood);
+    foot.position.set(x, 0.08, 0); g.add(foot);
+  }
+  for (const y of [0.45, 1.35]) {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.13, 0.2), wood);
+    rail.position.set(0, y, 0); rail.castShadow = true; g.add(rail);
+  }
+  for (let i = -1; i <= 1; i++) {
+    const sword = new THREE.Group();
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.09, 1.05, 0.035), steel);
+    blade.position.y = 0.57; sword.add(blade);
+    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.32, 6), solidMat(0x34251c));
+    grip.position.y = -0.12; sword.add(grip);
+    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.07, 0.1), solidMat(0xc99c45));
+    guard.position.y = -0.28; sword.add(guard);
+    sword.position.set(i * 0.55, 0.7, 0.08); sword.rotation.z = (i - 1) * 0.06; g.add(sword);
+  }
+  return g;
+}
+
+export function herbDryingRack(color = 0x7fa768) {
+  const g = new THREE.Group(), wood = solidMat(0x61442b);
+  for (const x of [-1, 1]) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 1.8, 6), wood);
+    post.position.set(x, 0.9, 0); post.castShadow = true; g.add(post);
+  }
+  for (const y of [0.58, 1.18, 1.72]) {
+    const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 2.1, 6), wood);
+    rail.rotation.z = Math.PI / 2; rail.position.set(0, y, 0); g.add(rail);
+    for (let i = -3; i <= 3; i++) {
+      const bundle = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.42, 5), solidMat(color));
+      bundle.position.set(i * 0.25, y - 0.24, 0.08); bundle.rotation.z = Math.PI; g.add(bundle);
+    }
+  }
+  return g;
+}
+
+export function pillFurnace(color = 0xd86a35) {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.82, 1.25, 10), solidMat(0x514840));
+  body.position.y = 0.65; body.castShadow = true; g.add(body);
+  const band = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.08, 6, 12), solidMat(0xc29a53));
+  band.position.y = 0.82; band.rotation.x = Math.PI / 2; g.add(band);
+  const cap = new THREE.Mesh(new THREE.ConeGeometry(0.68, 0.55, 10), solidMat(0x3b3430));
+  cap.position.y = 1.55; g.add(cap);
+  const opening = new THREE.Mesh(new THREE.CircleGeometry(0.26, 12), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }));
+  opening.position.set(0, 0.42, 0.73); g.add(opening);
+  const light = new THREE.PointLight(color, 3.5, 7);
+  light.position.set(0, 0.8, 1.1); g.add(light);
+  return g;
+}
+
+export function skiff() {
+  const g = new THREE.Group(), hullMat = solidMat(0x59402d), plankMat = solidMat(0x806044);
+  const hullShape = new THREE.Shape();
+  hullShape.moveTo(0, -2.5); hullShape.lineTo(0.65, -1.7); hullShape.lineTo(0.82, 1.45);
+  hullShape.lineTo(0.55, 2.15); hullShape.lineTo(0, 2.55); hullShape.lineTo(-0.55, 2.15);
+  hullShape.lineTo(-0.82, 1.45); hullShape.lineTo(-0.65, -1.7); hullShape.closePath();
+  const hull = new THREE.Mesh(new THREE.ExtrudeGeometry(hullShape, { depth: 0.28, bevelEnabled: true, bevelSegments: 1, bevelSize: 0.08, bevelThickness: 0.08 }), hullMat);
+  hull.rotation.x = -Math.PI / 2; hull.position.y = 0.28; hull.castShadow = true; g.add(hull);
+  const seat = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.12, 0.25), plankMat);
+  seat.position.set(0, 0.57, 0.4); g.add(seat);
+  for (const x of [-0.82, 0.82]) {
+    const oar = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 2.1, 6), plankMat);
+    oar.rotation.z = Math.PI / 2; oar.rotation.y = x < 0 ? -0.45 : 0.45;
+    oar.position.set(x * 0.7, 0.54, -0.2); g.add(oar);
+  }
+  return g;
+}
+
 export function statue(scale = 1) {
   const g = new THREE.Group();
   const ped = new THREE.Mesh(new THREE.CylinderGeometry(1.1 * scale, 1.3 * scale, 0.9 * scale, 8), solidMat(0x8a8a86));
