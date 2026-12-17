@@ -72,6 +72,13 @@ function attachXianxiaWeapon(hand, weapon, trimColor = 0xd8b04a) {
   hand.add(wg);
 }
 
+// model tĩnh không có clip (nam.glb/nu.glb): tham số giả chạy/bộ hành
+const FAKE_MOVE = {
+  run: { freq: 11, amp: 0.07, lean: 0.16, rock: 0.035 },
+  walk: { freq: 6, amp: 0.03, lean: 0.06, rock: 0.02 }
+};
+const FAKE_ONE_SHOT = name => name === 'jump' || /^(attack|skill|dodge)/.test(name);
+
 export class GltfView {
   constructor(gltf, { height = 1.75, yawFix = 0, animMap = null, robeColor = null, trimColor = null, weapon = null, emissiveBoost = 0 } = {}) {
     this.group = new THREE.Group();
@@ -101,6 +108,8 @@ export class GltfView {
     this.inner.updateMatrixWorld(true);
     const box2 = new THREE.Box3().setFromObject(this.inner);
     this.inner.position.y = -box2.min.y;
+    this.baseY = this.inner.position.y;
+    this.fake = null;
     this.group.add(this.inner);
 
     const tint = robeColor !== null && robeColor !== undefined ? new THREE.Color(robeColor) : null;
@@ -159,10 +168,11 @@ export class GltfView {
     let real = name, ts = timeScale;
     if (!this.clips[name]) {
       const r = this._resolve(name);
-      if (!r) return;
+      if (!r) { this._fake(name); return; }
       real = r[0];
       ts = name === 'die' ? 0.01 : r[1] * timeScale;
     }
+    this.fake = null;
     if (this.current === real && name !== 'die') { if (this.currentAction) this.currentAction.timeScale = ts; return; }
     const next = this.mixer.clipAction(this.clips[real]);
     const once = ONCE.includes(name);
@@ -176,7 +186,36 @@ export class GltfView {
     this.currentAction = next;
   }
 
-  update(dt) { this.mixer.update(dt); }
+  _fake(name) {
+    const one = FAKE_ONE_SHOT(name);
+    const fn = FAKE_MOVE[name] || one ? name : 'idle';
+    if (one || !this.fake || this.fake.name !== fn) this.fake = { name: fn, t: 0 };
+  }
+
+  update(dt) {
+    this.mixer.update(dt);
+    if (!this.fake) return;
+    const f = this.fake;
+    f.t += dt;
+    const inner = this.inner;
+    const mv = FAKE_MOVE[f.name];
+    if (mv) {
+      inner.position.y = this.baseY + Math.abs(Math.sin(f.t * mv.freq)) * mv.amp;
+      inner.rotation.x = mv.lean;
+      inner.rotation.z = Math.sin(f.t * mv.freq) * mv.rock;
+    } else if (f.name === 'jump') {
+      inner.position.y = this.baseY + Math.sin(Math.min(1, f.t * 3.3) * Math.PI) * 0.25;
+      inner.rotation.x = 0.08;
+    } else if (FAKE_ONE_SHOT(f.name)) {
+      const k = Math.max(0, 1 - f.t * 2.2);
+      inner.rotation.x = 0.22 * k;
+      inner.position.y = this.baseY + 0.05 * k;
+    } else {
+      inner.position.y = this.baseY + Math.sin(f.t * 1.8) * 0.008;
+      inner.rotation.x = 0;
+      inner.rotation.z = 0;
+    }
+  }
 }
 
 export function findHand(gltfScene) {
