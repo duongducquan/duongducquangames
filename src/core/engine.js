@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -86,6 +87,24 @@ class Engine {
     this.scene.add(this.moon);
     this.meteors = [];
     this._meteorT = 6;
+
+    // model GLB mặt trời / mặt trăng — đặt file models/sun.glb, models/moon.glb vào
+    // public/models là tự dùng; không có thì giữ sprite canvas phía trên
+    const fitModel = (g, target) => {
+      const box = new THREE.Box3().setFromObject(g.scene);
+      const size = new THREE.Vector3();
+      box.getSize(size);
+      g.scene.scale.setScalar(target / Math.max(0.001, size.y));
+      g.scene.traverse(o => { if (o.material) o.material.fog = false; });
+      return g.scene;
+    };
+    const skyLoader = new GLTFLoader();
+    skyLoader.load('models/sun.glb', g => { this.sunModel = fitModel(g, 44); this.scene.add(this.sunModel); }, undefined, () => {});
+    skyLoader.load('models/moon.glb', g => {
+      this.moonModel = fitModel(g, 40);
+      this.scene.add(this.moonModel);
+      this.moon.visible = false; // có model rồi thì ẩn sprite canvas
+    }, undefined, () => {});
 
     // hậu kỳ: bloom — MẶC ĐỊNH TẮT: UnrealBloomPass gây màn hình đen trên một số
     // GPU/driver (đã gặp trên máy này). Bật thủ công trong Cài đặt nếu máy chơi tốt.
@@ -192,6 +211,19 @@ class Engine {
     this.moon.material.opacity = Math.min(1, night * 1.4);
     const t2 = this.sun.target.position;
     this.moon.position.set(t2.x - Math.cos(a) * 320, t2.y + Math.max(40, -elev * 240), t2.z - 70);
+
+    // model mặt trời / trăng bám camera theo hướng tương ứng
+    const sunDir = new THREE.Vector3(Math.cos(a), Math.max(0.1, elev), 0.43).normalize();
+    if (this.sunModel) {
+      this.sunModel.visible = elev > -0.05;
+      this.sunModel.position.copy(this.camera.position).addScaledVector(sunDir, 520);
+      this.sunModel.lookAt(this.camera.position);
+    }
+    if (this.moonModel) {
+      this.moonModel.visible = elev < 0.05;
+      this.moonModel.position.copy(this.camera.position).addScaledVector(new THREE.Vector3(-sunDir.x, -sunDir.y, -sunDir.z), 520);
+      this.moonModel.lookAt(this.camera.position);
+    }
 
     // sao băng ngẫu nhiên lúc đêm
     this._meteorT -= dt;

@@ -282,7 +282,11 @@ export class HUD {
     const def = island.def;
     const tp = getTimePhase(game.engine.dayTime);
     const wName = weather.currentWeather || 'Nắng';
-    $('#minimap-island').textContent = `${def.icon} ${def.name} · ${tp.icon}${tp.name} · ${weatherIcon(wName)}${wName}`;
+    // đồng hồ trong game: dayTime 0 = 6:00 (bình minh), 0.25 = 12:00, 0.5 = 18:00
+    const dayClock = (game.engine.dayTime * 24 + 6) % 24;
+    const hh = String(Math.floor(dayClock)).padStart(2, '0');
+    const mm = String(Math.floor((dayClock % 1) * 60)).padStart(2, '0');
+    $('#minimap-island').textContent = `${def.icon} ${def.name} · ${tp.icon}${tp.name} · 🕐 ${hh}:${mm} · ${weatherIcon(wName)}${wName}`;
     const scale = 84 / def.radius;
     // nền đảo
     ctx.save();
