@@ -8,7 +8,10 @@ import { input } from '../core/input.js';
 import { setVolume, sfx } from '../core/audio.js';
 import { DAILY_TASKS, CHECKIN_REWARDS, ACHIEVEMENTS, libraryRows, checkinInfo, claimDaily, claimCheckin } from '../systems/progress.js';
 import { RECIPES, canCraft, craft } from '../systems/crafting.js';
-import { accountInfo } from '../systems/account.js';
+import { accountInfo, changePassword } from '../systems/account.js';
+import { renderInteractiveMap } from './mapPanel.js';
+import { PET_SPECIES } from '../entities/pet.js';
+import { getTimePhase, weatherIcon, weather } from '../world/weather.js';
 
 const $ = sel => document.querySelector(sel);
 const isTouch = () => matchMedia('(pointer: coarse)').matches;
@@ -274,7 +277,9 @@ export class HUD {
     ctx.clearRect(0, 0, W, W);
     if (!island) return;
     const def = island.def;
-    $('#minimap-island').textContent = def.icon + ' ' + def.name;
+    const tp = getTimePhase(game.engine.dayTime);
+    const wName = weather.currentWeather || 'Nắng';
+    $('#minimap-island').textContent = `${def.icon} ${def.name} · ${tp.icon}${tp.name} · ${weatherIcon(wName)}${wName}`;
     const scale = 84 / def.radius;
     // nền đảo
     ctx.save();
@@ -392,7 +397,7 @@ export class HUD {
         </div>
         <div id="item-detail">${this._itemDetailHtml(p)}</div>`;
     } else if (name === 'char') {
-      const w = ITEMS[p.equipment.weapon], a = ITEMS[p.equipment.armor];
+      const w = ITEMS[p.equipment.weapon], a = ITEMS[p.equipment.armor], tr = ITEMS[p.equipment.treasure];
       P.innerHTML = `<h3>NHÂN VẬT</h3>${closeBtn}
         <div class="two-col">
           <div>
@@ -408,6 +413,7 @@ export class HUD {
             <div class="stat-line"><span>Tốc độ</span><span>${p.speed.toFixed(1)}</span></div>
             <div class="stat-line"><span>Vũ khí</span><span>${w ? w.name + ' +' + w.atk : 'Không'}</span></div>
             <div class="stat-line"><span>Trang bị</span><span>${a ? a.name + ' +' + a.def : 'Không'}</span></div>
+            <div class="stat-line"><span>Pháp bảo [R]</span><span>${tr ? tr.icon + ' ' + tr.name : 'Chưa có'}</span></div>
           </div>
         </div>`;
     } else if (name === 'cult') {
@@ -453,25 +459,13 @@ export class HUD {
       }).join('') || '<div style="text-align:center;color:#9b8d6f">Chưa nhận nhiệm vụ nào.</div>'}
         ${done.length ? `<h3 style="margin-top:14px">HOÀN THÀNH (${done.length})</h3>` + done.map(q => `<div class="quest-item" style="opacity:.55"><div class="qn">✓ ${q.name}</div></div>`).join('') : ''}`;
     } else if (name === 'map') {
-      const p2 = g.player;
-      P.innerHTML = `<h3>BẢN ĐỒ THẾ GIỚI</h3>${closeBtn}
-        <div style="text-align:center;color:#9b8d6f;font-size:13px;margin-bottom:12px">Di chuyển giữa các đảo qua Cổng Dịch Chuyển (vòng tròn sáng). Cổng khóa theo cảnh giới.</div>
-        <div id="worldmap">
-          ${ISLANDS.map(d => {
-        const locked = p2.state.realm < d.req;
-        const here = g.world.currentKey === d.key;
-        return `<div class="isle-card ${here ? 'here' : ''} ${locked ? 'locked' : ''}">
-              <div class="ic">${d.icon}</div>
-              <div class="nm">${d.name}</div>
-              <div class="lv">Lv ${d.lvRange} ${d.req > 0 ? '· cần ' + REALMS[d.req].name : ''}${here ? ' · ◆ đang ở đây' : ''}</div>
-            </div>`;
-      }).join('')}
-        </div>`;
+      renderInteractiveMap(P, g, () => this.closePanel());
+      return;
     } else if (name === 'center') {
       P.innerHTML = `<h3>TRUNG TÂM TU SĨ</h3>${closeBtn}
         <div class="ctabs">
-          ${['daily', 'checkin', 'achv', 'lib', 'journal', 'craft'].map(t =>
-      `<span class="ctab ${this.centerTab === t ? 'sel' : ''}" data-tab="${t}">${{ daily: 'Hằng ngày', checkin: 'Điểm danh', achv: 'Thành tựu', lib: 'Thư viện', journal: 'Nhật ký', craft: 'Chế tạo' }[t]}</span>`).join('')}
+          ${['daily', 'checkin', 'achv', 'lib', 'journal', 'craft', 'pet'].map(t =>
+      `<span class="ctab ${this.centerTab === t ? 'sel' : ''}" data-tab="${t}">${{ daily: 'Hằng ngày', checkin: 'Điểm danh', achv: 'Thành tựu', lib: 'Thư viện', journal: 'Nhật ký', craft: 'Chế tạo', pet: 'Linh thú' }[t]}</span>`).join('')}
         </div>
         <div id="center-body"></div>`;
       P.querySelectorAll('.ctab').forEach(el => el.addEventListener('click', () => {
@@ -486,13 +480,20 @@ export class HUD {
         <div class="set-row"><span>Âm lượng</span><input type="range" id="set-vol" min="0" max="100" value="${g.volume * 100}"></div>
         <div class="set-row"><span>Chất lượng đồ họa</span>
           <button class="btn small" id="set-q">${g.engine.quality === 'high' ? 'Cao' : 'Thấp'}</button></div>
+        <div class="set-row"><span>Hướng dẫn Tân Thủ</span><button class="btn small" id="set-tut">Xem lại [H]</button></div>
         <div class="set-row"><span>Lưu game</span><button class="btn small" id="set-save">Lưu ngay</button></div>
         <div class="set-row"><span>Về màn hình chính</span><button class="btn small" id="set-menu">Thoát</button></div>
+        ${acc ? `<div class="set-row" style="gap:6px;flex-wrap:wrap">
+          <span>Đổi mật khẩu</span>
+          <input id="pw-old" type="password" placeholder="Mật khẩu cũ" style="background:#0d0f13;border:1px solid #3a3428;color:#e8dcc0;padding:4px 8px;width:110px">
+          <input id="pw-new" type="password" placeholder="Mật khẩu mới" style="background:#0d0f13;border:1px solid #3a3428;color:#e8dcc0;padding:4px 8px;width:110px">
+          <button class="btn small" id="pw-ok">Đổi</button>
+        </div>` : ''}
         <div style="margin-top:14px;font-size:13px;line-height:2;color:#c9bb9c">
           <b style="color:var(--gold)">Điều khiển:</b><br>
           WASD di chuyển · Chuột xoay camera · Space nhảy · Shift chạy<br>
-          Chuột trái tấn công · 1-8 kỹ năng · Q né / xuống khi bay · E tương tác<br>
-          F ngự kiếm bay (Trúc Cơ+) · T tọa thiền · I túi · C nhân vật · J nhiệm vụ · M bản đồ · ESC cài đặt
+          Chuột trái tấn công · 1-8 kỹ năng · R dùng Pháp Bảo · Q né / xuống khi bay · E tương tác<br>
+          F ngự kiếm bay (Trúc Cơ+) · T tọa thiền · I túi · C nhân vật · J nhiệm vụ · M bản đồ · H hướng dẫn · ESC cài đặt
         </div>`;
       P.querySelector('#set-vol').addEventListener('input', e => {
         g.volume = e.target.value / 100;
@@ -502,6 +503,11 @@ export class HUD {
         const q = g.engine.quality === 'high' ? 'low' : 'high';
         g.engine.setQuality(q);
         e.target.textContent = q === 'high' ? 'Cao' : 'Thấp';
+      });
+      P.querySelector('#set-tut')?.addEventListener('click', () => { this.closePanel(); g.tutorial?.show(true); });
+      P.querySelector('#pw-ok')?.addEventListener('click', () => {
+        const r = changePassword(P.querySelector('#pw-old').value, P.querySelector('#pw-new').value);
+        this.toast(r.ok ? 'Đã đổi mật khẩu thành công' : r.err, r.ok ? 'gold' : '');
       });
       P.querySelector('#set-save').addEventListener('click', () => { g.saveNow(); this.toast('Đã lưu game', 'gold'); });
       P.querySelector('#set-menu').addEventListener('click', () => g.backToMenu());
@@ -599,6 +605,32 @@ export class HUD {
       body.querySelectorAll('[data-craft]').forEach(b => b.addEventListener('click', () => {
         if (craft(g, b.dataset.craft)) { sfx('coin'); this.refreshPanels(); }
       }));
+    } else if (t === 'pet') {
+      if (!g.pet?.ok) {
+        body.innerHTML = head + `<div style="text-align:center;color:#9b8d6f;padding:20px">Chưa triệu hồi linh thú.<br>Hãy dùng vật phẩm <b>Linh Thú Cảo</b> (từ Điểm Danh ngày 7 hoặc Cửa Hàng/Túi) để triệu hồi.</div>`;
+        return;
+      }
+      const sp = PET_SPECIES[g.pet.species];
+      const bn = g.pet.bonus();
+      body.innerHTML = head + `
+        <div style="padding:10px;border:1px solid #3a3122;border-radius:4px;margin-bottom:10px">
+          <div style="font-size:16px;color:var(--gold)">${sp.icon} ${sp.name} · Cấp ${g.pet.level}</div>
+          <div style="font-size:12px;color:#c9bb9c;margin:4px 0">${sp.desc}</div>
+          <div style="font-size:12px;color:#8ee8b8">Kinh nghiệm: ${g.pet.xp}/${g.pet.xpNeed()} · Cộng chủ nhân: +${bn.hp} HP, +${bn.mp} MP, +${bn.atk} Công</div>
+          <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn small primary" id="pet-feed">Cho ăn Linh Thảo (có ${p.inventory.linh_thao || 0})</button>
+          </div>
+        </div>
+        <div style="font-size:12px;color:#9b8d6f;margin-bottom:6px">Đổi hình thái Linh Thú đồng hành:</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          ${Object.entries(PET_SPECIES).map(([k, v]) => `
+            <button class="btn small ${g.pet.species === k ? 'primary' : ''}" data-pet-sp="${k}">${v.icon} ${v.name}</button>`).join('')}
+        </div>`;
+      body.querySelector('#pet-feed')?.addEventListener('click', () => { g.pet.feed('linh_thao'); this.refreshPanels(); });
+      body.querySelectorAll('[data-pet-sp]').forEach((b) => b.addEventListener('click', () => {
+        g.pet.setSpecies(b.dataset.petSp);
+        this.refreshPanels();
+      }));
     }
   }
 
@@ -609,7 +641,7 @@ export class HUD {
     return `<b>${itemIcon(id)} ${it.name}</b> ×${p.inventory[id]}<br>${it.desc || ''}
       <div class="acts">
         ${it.use ? '<button class="btn small" data-act="use">Dùng</button>' : ''}
-        ${it.type === 'weapon' || it.type === 'armor' ? '<button class="btn small" data-act="equip">Trang bị</button>' : ''}
+        ${it.type === 'weapon' || it.type === 'armor' || it.type === 'treasure' ? '<button class="btn small" data-act="equip">Trang bị</button>' : ''}
         ${this.shopNpc ? `<button class="btn small" data-act="sell">Bán ${Math.floor((it.price || 0) * 0.4)} linh thạch</button>` : ''}
       </div>`;
   }

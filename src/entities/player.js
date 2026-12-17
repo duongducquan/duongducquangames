@@ -18,9 +18,21 @@ export class Player extends Entity {
     super();
     this.game = game;
     this.look = look;
-    const soldierGltf = game.glbs?.Soldier;
-    if (soldierGltf) this.view = new GltfView(soldierGltf, { height: 1.75 });
-    else this.view = buildHumanoid({ ...look, scale: 1 });
+    const humanGltf = look?.gender === 'female'
+      ? (game.glbs?.hero_female || game.glbs?.CesiumMan || game.glbs?.Soldier)
+      : (game.glbs?.hero_male || game.glbs?.Soldier || game.glbs?.CesiumMan);
+    if (humanGltf) {
+      this.view = new GltfView(humanGltf, {
+        height: look?.gender === 'female' ? 1.66 : 1.75,
+        yawFix: humanGltf === game.glbs?.Soldier ? Math.PI : 0,
+        animMap: humanGltf === game.glbs?.CesiumMan ? { '': 'walk' } : null,
+        robeColor: look?.robeColor,
+        trimColor: look?.trimColor,
+        weapon: look?.weapon || 'sword'
+      });
+    } else {
+      this.view = buildHumanoid({ ...look, scale: 1 });
+    }
     game.scene.add(this.view.group);
 
     this.state = saved?.state || { realm: 0, lv: 0, xp: 0 };
@@ -216,6 +228,7 @@ export class Player extends Entity {
     const t = performance.now() / 1000;
     for (const k in this.buffs) if (this.buffs[k] < t) delete this.buffs[k];
     for (let i = 0; i < 8; i++) if (this.cds[i] > 0) this.cds[i] -= dt;
+    if (this.treasureCd > 0) this.treasureCd = Math.max(0, this.treasureCd - dt);
     this.iframes -= dt;
     this.comboTimer -= dt;
     this.attackTimer -= dt;
@@ -301,6 +314,9 @@ export class Player extends Entity {
       if (input.pressed('skill' + i)) tryCast(this.game, i);
     }
 
+    // ---- pháp bảo (R) ----
+    if (input.pressed('treasure')) this.castTreasure();
+
     // ---- tương tác ----
     if (input.pressed('interact')) this.game.tryInteract();
 
@@ -345,7 +361,9 @@ export class Player extends Entity {
 
   takeDamage(amount, fall = false) {
     if (this.iframes > 0 || this.dead) return;
-    const dmg = super.takeDamage(amount);
+    const t = performance.now() / 1000;
+    const reduced = this.buffs.treasureShield > t ? Math.max(1, Math.floor(amount * 0.5)) : amount;
+    const dmg = super.takeDamage(reduced);
     this.game.hud.float(this.pos, '-' + dmg, 'player');
     sfx('hurt');
     this.game.hud.updateBars(this);

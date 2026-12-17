@@ -2,16 +2,20 @@ import './style.css';
 import * as THREE from 'three';
 import { engine } from './core/engine.js';
 import { input } from './core/input.js';
-import { saveGame, loadGame } from './core/save.js';
+import { saveGame, loadGame, loadGameAsync } from './core/save.js';
 import { setVolume, sfx } from './core/audio.js';
 import { vfx } from './gfx/vfx.js';
 import { World, ISLANDS } from './world/world.js';
+import { weather } from './world/weather.js';
 import { Player } from './entities/player.js';
 import { NPC } from './entities/npc.js';
 import { Enemy } from './entities/enemy.js';
 import { ITEMS } from './systems/items.js';
 import { QUESTS, newQuestState, bump, isComplete } from './systems/quests.js';
+import { tribulation } from './systems/tribulation.js';
+import { secretRealm } from './systems/secretRealm.js';
 import { HUD } from './ui/hud.js';
+import { TutorialOverlay } from './ui/tutorial.js';
 import { PreviewStage } from './ui/preview.js';
 import { MenuScreen } from './ui/menu.js';
 import { CreationScreen } from './ui/creation.js';
@@ -30,6 +34,7 @@ engine.setShadowFocus(new THREE.Vector3(0, 0, 0));
 
 const world = new World();
 world.build(engine.scene);
+world.setVisibility(null);
 
 const game = {
   engine, scene: engine.scene, world, vfx, ITEMS, QUESTS,
@@ -45,7 +50,10 @@ const game = {
 };
 
 // nạp model GLB (Soldier/Fox/CesiumMan từ three.js examples + Khronos, CC0)
-assets.loadReady(['Soldier', 'Fox', 'CesiumMan']).then(r => { game.glbs = r; });
+assets.loadReady(['Soldier', 'Fox', 'CesiumMan']).then(r => {
+  game.glbs = r;
+  if (typeof stage !== 'undefined') stage.setGlbs(r);
+});
 loadEnemyLib();
 setVolume(game.volume);
 
@@ -72,7 +80,11 @@ game.tryInteract = () => {
   }
   if (bestN) {
     sfx('quest');
-    game.hud.openDialogue(bestN, bestN.dialogue(game));
+    const dlg = bestN.dialogue(game);
+    if (bestN.role === 'quest') {
+      dlg.options.splice(Math.max(0, dlg.options.length - 1), 0, { label: '🌀 Khiêu chiến Bí Cảnh trên đảo này', act: 'secret_realm' });
+    }
+    game.hud.openDialogue(bestN, dlg);
     return;
   }
   const it = world.interactablesNear(p.pos, 4.5);
@@ -199,6 +211,12 @@ game.itemAction = (act, id) => {
 
 game.dialogueAction = (npc, opt) => {
   if (opt.act === 'close') { game.hud.closeDialogue(); return; }
+  if (opt.act === 'secret_realm') {
+    game.hud.closeDialogue();
+    const idx = ISLANDS.findIndex(x => x.key === world.currentKey);
+    secretRealm.enter(game, world.currentKey, Math.max(0, idx));
+    return;
+  }
   if (opt.act === 'shop') { game.hud.closeDialogue(); game.hud.openShop(npc); return; }
   if (opt.act === 'accept') {
     game.quests.active.push(opt.quest);
@@ -233,8 +251,21 @@ game.dialogueAction = (npc, opt) => {
 game.saveNow = () => {
   if (game.player) saveGame({
     ...game.player.serialize(),
-    stats: game.stats, daily: game.daily, checkin: game.checkin
+    stats: game.stats, daily: game.daily, checkin: game.checkin,
+    petState: game.pet?.ok ? game.pet.serialize() : null,
+    pins: game.pins || []
   });
+};
+
+game.teleportIsland = (key) => {
+  const dest = world.islands.get(key);
+  if (!dest || !game.player) return;
+  sfx('portal');
+  const px = dest.def.center.x, pz = dest.def.center.z + 18;
+  game.player.pos.set(px, world.heightAt(px, pz) + 1.5, pz);
+  switchTo(key);
+  game.camSnap = true;
+  game.hud?.toast(`Dịch chuyển tới ${dest.def.icon} ${dest.def.name}`, 'gold');
 };
 
 game.onPlayerDeath = () => {
@@ -274,6 +305,7 @@ game.backToMenu = () => {
   }
   vfx.clear();
   world.currentKey = null;
+  world.setVisibility(null);
   if (game.pet) { game.pet.remove(); game.pet = null; }
   game.state = 'menu';
   stage.active = true;
@@ -308,6 +340,7 @@ function switchTo(key) {
   world.currentKey = key;
   world.setVisibility(key);
   world.applyEnv(key);
+  weather.setIsland(key);
   spawnIsland(key);
   if (game.player) game.player.islandKey = key;
   if (!game.stats.islands.includes(key)) {
@@ -412,6 +445,11 @@ engine.onTick(dt => {
   if (game.state !== 'playing') { vfx.update(dt); input.endFrame(); return; }
   const p = game.player;
   world.update(dt, p.pos);
+  const curDef = world.currentIsland()?.def;
+  weather.update(dt, p.pos, curDef?.sky?.fogD || 0.0026);
+  tribulation.update(dt, game);
+  secretRealm.update(dt, game);
+  if (input.pressed('help')) game.tutorial?.show(true);
   p.update(dt);
   if (game.pet) game.pet.update(dt);
   for (const n of game.npcs) if (n.islandKey === world.currentKey) n.update(dt, p.pos);
@@ -461,9 +499,11 @@ function startGame(look, name, saved) {
   game.stats = saved?.stats || newStats();
   game.daily = saved?.daily || { date: localDate(), counts: {}, claimed: {} };
   game.checkin = saved?.checkin || { streak: 0, lastDate: null };
+  game.pins = saved?.pins || [];
   if (game.daily.date !== localDate()) { game.daily = { date: localDate(), counts: {}, claimed: {} }; }
   game.player = new Player(game, saved?.look || look, saved);
   game.player.name = saved?.name || name;
+  if (saved?.petState) game.pet = new Pet(game, saved.petState);
   if (!saved) {
     const isl = world.islands.get('tantu');
     const px = isl.def.center.x, pz = isl.def.center.z + 38;
@@ -474,6 +514,8 @@ function startGame(look, name, saved) {
   }
   game.hud = new HUD();
   game.hud.build(game);
+  game.tutorial = new TutorialOverlay();
+  game.tutorial.show(false);
   switchTo(game.player.islandKey);
   game.cameraYaw = Math.PI;
   game.camPitch = 0.35;
@@ -496,10 +538,11 @@ const loginFlow = new LoginFlow(() => {
 });
 const menu = new MenuScreen(
   () => {
+    menu.hide();
     loginFlow.show();
   },
-  () => {
-    const s = loadGame();
+  async () => {
+    const s = await loadGameAsync() || loadGame();
     if (s) startGame(null, null, s);
   }
 );

@@ -24,15 +24,18 @@ class Input {
     this.onLockChange = null;
 
     addEventListener('keydown', e => {
+      const tag = document.activeElement?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || document.activeElement?.isContentEditable) return;
       if (e.code === 'Escape') { if (this.onEscape) this.onEscape(); return; }
       const name = KEYMAP[e.code];
-      if (!name) return;
+      if (!name || !this.enabled) return;
       e.preventDefault();
-      if (!this.enabled) return;
       if (!this.holds.has(name)) this.edges.add(name);
       this.holds.add(name);
     });
     addEventListener('keyup', e => {
+      const tag = document.activeElement?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       const name = KEYMAP[e.code];
       if (name) this.holds.delete(name);
     });

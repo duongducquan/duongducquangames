@@ -1,34 +1,129 @@
 import * as THREE from 'three';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
 const ONCE = ['jump', 'dodge', 'attack1', 'attack2', 'attack3', 'skill', 'hit', 'victory', 'die'];
 
-// Bọc GLB (Soldier/Fox/CesiumMan...) thành view cùng giao diện AnimView:
-// .group, .play(name, fade, timeScale), .update(dt).
-// Kích thước chuẩn hóa theo height, chân chạm y=0.
-// Lưu ý: GLB mẫu hướng +Z (Mixamo) — nếu model quay ngược chỉnh yawFix = Math.PI.
+const CLIP_PATTERNS = [
+  ['attack1', /attack1|slash|swing|punch|bite/],
+  ['attack2', /attack2|combo/],
+  ['attack3', /attack3|heavy/],
+  ['skill', /skill|cast|magic|spell|roar/],
+  ['dodge', /dodge|roll|dash|evade/],
+  ['jump', /jump|leap/],
+  ['fall', /fall/],
+  ['fly', /fly|hover|glide/],
+  ['hit', /hit|hurt|damage/],
+  ['die', /die|death/],
+  ['meditate', /meditate|sit/],
+  ['run', /run|gallop|sprint/],
+  ['walk', /walk/],
+  ['idle', /idle|survey|stand|breath/]
+];
+
+export function matchClipName(rawName, customMap = null) {
+  if (!rawName) return null;
+  const low = rawName.toLowerCase();
+  if (customMap) {
+    if (customMap[rawName]) return customMap[rawName];
+    if (customMap[low]) return customMap[low];
+  }
+  for (const [std, rx] of CLIP_PATTERNS) {
+    if (rx.test(low)) return std;
+  }
+  return null;
+}
+
+export function validateRig(gltfScene) {
+  let bones = 0;
+  let skinned = 0;
+  gltfScene?.traverse?.((o) => {
+    if (o.isBone) bones++;
+    if (o.isSkinnedMesh) skinned++;
+  });
+  return { ok: bones > 0 || skinned > 0, bones, skinned, hasRightHand: !!findHand(gltfScene) };
+}
+
+function attachXianxiaWeapon(hand, weapon, trimColor = 0xd8b04a) {
+  if (!hand || !weapon || weapon === 'none') return;
+  const wg = new THREE.Group();
+  const trimMat = new THREE.MeshStandardMaterial({ color: trimColor, metalness: 0.7, roughness: 0.25 });
+  const bladeMat = new THREE.MeshStandardMaterial({
+    color: 0xddeeff, emissive: 0x3b7fbf, emissiveIntensity: 0.55, metalness: 0.85, roughness: 0.15
+  });
+  if (weapon === 'staff') {
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 120, 8), trimMat);
+    pole.rotation.x = Math.PI / 2;
+    pole.position.z = 35;
+    const orb = new THREE.Mesh(new THREE.OctahedronGeometry(7), new THREE.MeshStandardMaterial({ color: trimColor, emissive: trimColor, emissiveIntensity: 0.8 }));
+    orb.position.z = 95;
+    wg.add(pole, orb);
+  } else {
+    const guard = new THREE.Mesh(new THREE.BoxGeometry(14, 3, 3), trimMat);
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(3.5, 1.4, 92), bladeMat);
+    blade.position.z = 48;
+    wg.add(guard, blade);
+  }
+  hand.add(wg);
+}
+
 export class GltfView {
-  constructor(gltf, { height = 1.75, yawFix = 0, animMap = null } = {}) {
+  constructor(gltf, { height = 1.75, yawFix = 0, animMap = null, robeColor = null, trimColor = null, weapon = null } = {}) {
     this.group = new THREE.Group();
-    this.inner = gltf.scene;
+    // Dùng SkeletonUtils.clone để nhiều nhân vật dùng chung 1 file GLB không bị ghi đè lên nhau
+    this.inner = SkeletonUtils.clone(gltf.scene);
+    this.rigInfo = validateRig(this.inner);
+    this.mixer = new THREE.AnimationMixer(this.inner);
+    this.clips = {};
+    for (const clip of gltf.animations || []) {
+      const std = matchClipName(clip.name, animMap);
+      if (std && !this.clips[std]) this.clips[std] = clip;
+    }
+    // Khởi tạo pose trước khi đo Box3 để SkinnedMesh tính đúng kích thước thật
+    const initClip = this.clips.idle || this.clips.walk || gltf.animations?.[0];
+    if (initClip) {
+      const act = this.mixer.clipAction(initClip);
+      act.play();
+      this.mixer.update(0.01);
+    }
+    this.inner.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(this.inner);
     const size = new THREE.Vector3();
     box.getSize(size);
-    const s = height / Math.max(0.001, size.y);
+    const s = height / Math.max(0.05, size.y);
     this.inner.scale.setScalar(s);
     this.inner.rotation.y = yawFix;
     this.inner.updateMatrixWorld(true);
     const box2 = new THREE.Box3().setFromObject(this.inner);
     this.inner.position.y = -box2.min.y;
     this.group.add(this.inner);
-    this.inner.traverse(o => { if (o.isMesh) { o.castShadow = true; } });
 
-    this.mixer = new THREE.AnimationMixer(this.inner);
-    this.clips = {};
-    const map = animMap || {};
-    for (const clip of gltf.animations) {
-      const std = map[clip.name] ?? map[clip.name.toLowerCase()] ?? map[''] ?? (clip.name.toLowerCase().includes('walk') ? 'walk' : clip.name.toLowerCase().includes('run') ? 'run' : clip.name.toLowerCase().includes('idle') || clip.name.toLowerCase().includes('survey') ? 'idle' : null);
-      if (std && !this.clips[std]) this.clips[std] = clip;
+    const tint = robeColor !== null && robeColor !== undefined ? new THREE.Color(robeColor) : null;
+    this.inner.traverse((o) => {
+      if (o.isMesh) {
+        o.castShadow = true;
+        if (tint && o.material) {
+          o.material = o.material.clone();
+          if (o.material.color) o.material.color.lerp(tint, 0.52);
+        }
+      }
+    });
+
+    if (weapon) {
+      const hand = findHand(this.inner);
+      attachXianxiaWeapon(hand, weapon, trimColor || 0xd8b04a);
     }
+
+    // Vòng linh khí nhẹ dưới chân theo màu đạo bào/đai
+    if (trimColor) {
+      const aura = new THREE.Mesh(
+        new THREE.RingGeometry(0.42, 0.5, 28),
+        new THREE.MeshBasicMaterial({ color: trimColor, side: THREE.DoubleSide, transparent: true, opacity: 0.45 })
+      );
+      aura.rotation.x = -Math.PI / 2;
+      aura.position.y = 0.04;
+      this.group.add(aura);
+    }
+
     this.current = null;
     this.currentAction = null;
     this.isGltf = true;
@@ -36,10 +131,9 @@ export class GltfView {
 
   _resolve(name) {
     if (this.clips[name]) return [name, 1];
-    // hành động model không có → mượn clip gần nghĩa
     const fb = {
       attack1: ['run', 1.6], attack2: ['run', 1.7], attack3: ['run', 1.5],
-      skill: ['idle', 1], jump: ['walk', 1], dodge: ['run', 1.8],
+      skill: ['idle', 1], jump: ['walk', 1], fall: ['jump', 0.8], dodge: ['run', 1.8],
       hit: ['idle', 1], victory: ['idle', 1], die: ['idle', 1], meditate: ['idle', 1], fly: ['idle', 1]
     }[name];
     if (fb && this.clips[fb[0]]) return fb;
@@ -70,10 +164,10 @@ export class GltfView {
   update(dt) { this.mixer.update(dt); }
 }
 
-// Tìm bone tay phải (Mixamo) để gắn vũ khí; không có → null.
 export function findHand(gltfScene) {
-  return gltfScene.getObjectByName('mixamorig:RightHand')
-    || gltfScene.getObjectByName('hand_R')
-    || gltfScene.getObjectByName('Hand_R')
+  return gltfScene?.getObjectByName?.('mixamorig:RightHand')
+    || gltfScene?.getObjectByName?.('mixamorigRightHand')
+    || gltfScene?.getObjectByName?.('hand_R')
+    || gltfScene?.getObjectByName?.('Hand_R')
     || null;
 }

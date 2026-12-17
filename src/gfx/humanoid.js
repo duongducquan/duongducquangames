@@ -5,7 +5,11 @@ const matCache = new Map();
 function mat(color, opts = {}) {
   const key = color + JSON.stringify(opts);
   if (!matCache.has(key)) {
-    const m = new THREE.MeshLambertMaterial({ color });
+    const m = new THREE.MeshStandardMaterial({
+      color,
+      roughness: opts.metal ? 0.32 : 0.88,
+      metalness: opts.metal ? 0.78 : 0.04
+    });
     if (opts.emissive) { m.emissive = new THREE.Color(opts.emissive); m.emissiveIntensity = opts.ei ?? 1; }
     if (opts.transparent) { m.transparent = true; m.opacity = opts.opacity ?? 0.5; }
     matCache.set(key, m);
@@ -85,22 +89,50 @@ export function buildHumanoid(opts = {}) {
   const skin = o.skinColor;
   const headR = 0.145 * s;
 
-  const headMesh = sph(headR, skin, 14, 12);
+  const headMesh = sph(headR, skin, 16, 14);
   headMesh.position.y = 0.06 * s;
+  headMesh.scale.set(0.96, 1.06, 0.98);
   B.head.add(headMesh);
-  const hairCap = sph(headR * 1.06, o.hairColor, 14, 10);
-  hairCap.position.y = 0.075 * s;
-  hairCap.scale.y = 0.82;
+  const hairCap = sph(headR * 1.07, o.hairColor, 16, 12);
+  hairCap.position.set(0, 0.08 * s, -0.008 * s);
+  hairCap.scale.set(1.0, 0.85, 1.02);
   B.head.add(hairCap);
-  const eyeGeo = new THREE.SphereGeometry(0.018 * s, 6, 6);
+
+  // Tai & Ngũ quan hoạt hình tu tiên (mắt có tròng + điểm sáng, lông mày, môi)
   for (const sx of [-1, 1]) {
-    const eye = new THREE.Mesh(eyeGeo, mat(o.eyeColor, o.monster ? { emissive: o.eyeColor, ei: 2 } : {}));
-    eye.position.set(sx * 0.055 * s, 0.075 * s, headR * 0.86);
-    B.head.add(eye);
+    const ear = sph(0.024 * s, skin, 8, 6);
+    ear.position.set(sx * headR * 0.94, 0.05 * s, 0);
+    ear.scale.set(0.45, 0.9, 0.6);
+    B.head.add(ear);
+
+    // Tròng trắng + con ngươi + điểm sáng anime/donghua
+    const sclera = box(0.044 * s, 0.024 * s, 0.012 * s, 0xf8f8ff, 0);
+    sclera.position.set(sx * 0.052 * s, 0.068 * s, headR * 0.88);
+    B.head.add(sclera);
+
+    const iris = new THREE.Mesh(
+      new THREE.SphereGeometry(0.016 * s, 8, 8),
+      mat(o.eyeColor, o.monster ? { emissive: o.eyeColor, ei: 2 } : { emissive: o.eyeColor, ei: 0.25 })
+    );
+    iris.position.set(sx * 0.052 * s, 0.068 * s, headR * 0.92);
+    iris.scale.z = 0.5;
+    B.head.add(iris);
+
+    const glint = sph(0.005 * s, 0xffffff, 6, 6, { emissive: 0xffffff, ei: 1.5 });
+    glint.position.set(sx * 0.057 * s, 0.074 * s, headR * 0.96);
+    B.head.add(glint);
+
+    const brow = box(0.048 * s, 0.009 * s, 0.01 * s, o.hairColor, 0);
+    brow.position.set(sx * 0.054 * s, 0.098 * s, headR * 0.9);
+    brow.rotation.z = sx * (female ? 0.08 : -0.14);
+    B.head.add(brow);
   }
-  const nose = box(0.02 * s, 0.04 * s, 0.02 * s, skin, 0.02 * s);
+  const nose = box(0.016 * s, 0.036 * s, 0.018 * s, skin, 0.02 * s);
   nose.position.z = headR * 0.95;
   B.head.add(nose);
+  const lips = box(0.034 * s, 0.009 * s, 0.012 * s, female ? 0xd96b78 : 0xc97a6e, 0);
+  lips.position.set(0, 0.008 * s, headR * 0.93);
+  B.head.add(lips);
   if (o.monster) {
     for (const sx of [-1, 1]) {
       const horn = cyl(0.005 * s, 0.03 * s, 0.16 * s, 0xd8d0c0);
@@ -112,28 +144,43 @@ export function buildHumanoid(opts = {}) {
 
   if (o.hair !== 'bald') {
     const hc = o.hairColor;
+    // Tóc mái rủ hai bên thái dương chuẩn nhân vật hoạt hình tu tiên
+    for (const sx of [-1, 1]) {
+      const bang = cyl(0.016 * s, 0.006 * s, 0.22 * s, hc);
+      bang.position.set(sx * 0.115 * s, -0.01 * s, headR * 0.56);
+      bang.rotation.z = sx * 0.12;
+      B.head.add(bang);
+    }
+    const frontBang = box(0.14 * s, 0.06 * s, 0.03 * s, hc, 0);
+    frontBang.position.set(0, 0.14 * s, headR * 0.78);
+    frontBang.rotation.x = 0.25;
+    B.head.add(frontBang);
+
     if (o.hair === 'bun') {
-      const bun = sph(0.07 * s, hc, 10, 8);
-      bun.position.set(0, 0.19 * s, -0.03 * s);
+      const bun = sph(0.075 * s, hc, 10, 8);
+      bun.position.set(0, 0.2 * s, -0.03 * s);
       B.head.add(bun);
-      const pin = cyl(0.004 * s, 0.004 * s, 0.18 * s, o.trimColor);
-      pin.rotation.z = Math.PI / 2 - 0.4;
-      pin.position.set(0.02 * s, 0.2 * s, -0.02 * s);
+      const crown = cyl(0.045 * s, 0.05 * s, 0.04 * s, o.trimColor);
+      crown.position.set(0, 0.18 * s, -0.03 * s);
+      B.head.add(crown);
+      const pin = cyl(0.004 * s, 0.004 * s, 0.2 * s, o.trimColor);
+      pin.rotation.z = Math.PI / 2 - 0.35;
+      pin.position.set(0.02 * s, 0.21 * s, -0.02 * s);
       B.head.add(pin);
     } else if (o.hair === 'long') {
-      const fall = box(0.2 * s, 0.5 * s, 0.06 * s, hc, -0.2 * s);
-      fall.position.z = -headR * 0.75;
+      const fall = box(0.22 * s, 0.54 * s, 0.06 * s, hc, -0.22 * s);
+      fall.position.z = -headR * 0.76;
       B.head.add(fall);
-      const tail = box(0.1 * s, 0.34 * s, 0.05 * s, hc, -0.44 * s);
-      tail.position.z = -headR * 0.78;
+      const tail = box(0.13 * s, 0.38 * s, 0.05 * s, hc, -0.48 * s);
+      tail.position.z = -headR * 0.8;
       B.head.add(tail);
     } else if (o.hair === 'ponytail') {
-      const tie = sph(0.035 * s, o.trimColor, 8, 6);
-      tie.position.set(0, 0.12 * s, -headR * 0.9);
+      const tie = cyl(0.038 * s, 0.042 * s, 0.035 * s, o.trimColor);
+      tie.position.set(0, 0.16 * s, -headR * 0.85);
       B.head.add(tie);
-      const tail = cyl(0.03 * s, 0.012 * s, 0.42 * s, hc);
-      tail.position.set(0, -0.12 * s, -headR * 1.05);
-      tail.rotation.x = 0.35;
+      const tail = cyl(0.042 * s, 0.012 * s, 0.52 * s, hc);
+      tail.position.set(0, -0.08 * s, -headR * 1.12);
+      tail.rotation.x = 0.42;
       B.head.add(tail);
     }
   }
@@ -154,8 +201,18 @@ export function buildHumanoid(opts = {}) {
 
   const belly = box(chestW * 0.92, 0.18 * s, 0.15 * s, o.robeColor, 0.02 * s);
   B.spine.add(belly);
-  const belt = box(chestW * 1.0, 0.06 * s, 0.17 * s, o.trimColor, -0.08 * s);
+  const belt = box(chestW * 1.02, 0.065 * s, 0.18 * s, o.trimColor, -0.08 * s);
   B.spine.add(belt);
+  // Ngọc bội & dải lụa tiên hiệp bay phía sau
+  const jade = sph(0.028 * s, 0x2ec4b6, 8, 6, { emissive: 0x1a7a6e, ei: 0.6 });
+  jade.position.set(0.09 * s, -0.12 * s, 0.1 * s);
+  B.spine.add(jade);
+  for (const sx of [-1, 1]) {
+    const ribbon = box(0.055 * s, 0.68 * s, 0.014 * s, o.trimColor, -0.34 * s, { transparent: true, opacity: 0.72 });
+    ribbon.position.set(sx * 0.14 * s, -0.06 * s, -0.11 * s);
+    ribbon.rotation.x = 0.14;
+    B.spine.add(ribbon);
+  }
 
   const pelvis = box(hipW * 2.3 * s, 0.14 * s, 0.16 * s, o.pantsColor, -0.02 * s);
   B.hips.add(pelvis);

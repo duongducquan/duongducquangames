@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Entity } from './entity.js';
 import { buildHumanoid } from '../gfx/humanoid.js';
+import { buildCreature } from '../gfx/creature.js';
 import { GltfView } from '../gfx/modelview.js';
 import { vfx } from '../gfx/vfx.js';
 import { sfx } from '../core/audio.js';
@@ -67,10 +68,34 @@ export class Enemy extends Entity {
     this.wanderDir = new THREE.Vector3();
     this.state = 'idle';
     this.respawn = 0;
-    const quad = t.look?.monster || t.monster; // yêu thú 4 chân dùng model Fox
-    const gltf = quad ? game.glbs?.Fox : game.glbs?.Soldier;
-    if (gltf) this.view = new GltfView(gltf, { height: (quad ? 1.1 : 1.72) * t.scale });
-    else this.view = buildHumanoid(Object.assign({ scale: t.scale }, t.look, { monster: quad }));
+    const quad = t.look?.monster || t.monster;
+    const isDragon = typeKey === 'bang_giao' || typeKey === 'xa_vuong';
+    const isQilin = typeKey === 'hoa_ky_lan';
+    const isDemonBoss = typeKey === 'ma_quan';
+    const isHeavenBoss = typeKey === 'thien_tuong';
+
+    let gltf = null;
+    if (isDragon) gltf = game.glbs?.boss_dragon;
+    else if (isQilin) gltf = game.glbs?.boss_qilin;
+    else if (isDemonBoss) gltf = game.glbs?.boss_demon_lord;
+    else if (isHeavenBoss) gltf = game.glbs?.boss_heaven_general || game.glbs?.Soldier;
+    else if (quad) gltf = game.glbs?.beast_wolf || null;
+    else gltf = game.glbs?.Soldier || game.glbs?.CesiumMan || null;
+
+    if (gltf) {
+      this.view = new GltfView(gltf, {
+        height: (quad ? 1.15 : 1.72) * t.scale,
+        yawFix: gltf === game.glbs?.Soldier ? Math.PI : 0,
+        robeColor: t.look?.robeColor,
+        trimColor: t.look?.eyeColor || 0xd8b04a,
+        weapon: t.look?.weapon
+      });
+    } else if (isDragon || isQilin || isDemonBoss || isHeavenBoss || quad) {
+      const kind = isDragon ? 'dragon' : isQilin ? 'qilin' : isDemonBoss ? 'demon_lord' : isHeavenBoss ? 'heaven_general' : 'wolf';
+      this.view = buildCreature(kind, { scale: t.scale, color: t.look?.robeColor || 0x7a4a3a, eyeColor: t.look?.eyeColor || 0xffaa22 });
+    } else {
+      this.view = buildHumanoid(Object.assign({ scale: t.scale }, t.look, { monster: false }));
+    }
     game.scene.add(this.view.group);
     const bar = hpBar();
     this.hpBar = bar;
@@ -139,6 +164,7 @@ export class Enemy extends Entity {
     }
 
     this.pos.y = gh;
+    this.game.world.clampToIsland?.(this.pos, 0.5 * (this.def.scale || 1));
     this.view.group.position.copy(this.pos);
     this.view.group.rotation.y = this.yaw;
     // anim
@@ -185,16 +211,25 @@ export class Enemy extends Entity {
   }
 
   _slam() {
-    // Boss: đập đất AoE
+    // Boss: báo trước bằng vòng đỏ 1.1s rồi đập đất AoE để người chơi có thể né
     sfx('thunder');
-    vfx.ring(this.pos.clone(), { color: 0xffaa44, r1: 9, life: 0.7 });
-    vfx.burst(this.pos.clone(), { color: 0xffaa44, count: 40, speed: 9, size: 0.5, life: 0.8 });
+    const center = this.pos.clone();
+    const warnGeo = new THREE.RingGeometry(0.6, 8.8, 32);
+    const warnMat = new THREE.MeshBasicMaterial({ color: 0xff3322, side: THREE.DoubleSide, transparent: true, opacity: 0.55 });
+    const warnRing = new THREE.Mesh(warnGeo, warnMat);
+    warnRing.rotation.x = -Math.PI / 2;
+    warnRing.position.set(center.x, center.y + 0.18, center.z);
+    this.game.scene.add(warnRing);
+
     const player = this.game.player;
     setTimeout(() => {
+      this.game.scene.remove(warnRing);
       if (this.dead) return;
-      const d = Math.sqrt(this.dist2To(player.pos));
+      vfx.ring(center.clone(), { color: 0xffaa44, r1: 9, life: 0.7 });
+      vfx.burst(center.clone(), { color: 0xffaa44, count: 40, speed: 9, size: 0.5, life: 0.8 });
+      const d = Math.hypot(player.pos.x - center.x, player.pos.z - center.z);
       if (d < 9 && !player.flying) player.takeDamage(this.atk * 1.5);
-    }, 500);
+    }, 1100);
   }
 
   takeDamage(amount, game) {

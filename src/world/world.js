@@ -481,6 +481,12 @@ export class World {
   }
 
   setVisibility(key) {
+    if (!key) {
+      for (const island of this.islands.values()) island.group.visible = false;
+      if (this.cloudGroup) this.cloudGroup.visible = false;
+      return;
+    }
+    if (this.cloudGroup) this.cloudGroup.visible = true;
     const cur = this.islands.get(key).def.index;
     for (const island of this.islands.values()) {
       const d = Math.min(Math.abs(island.def.index - cur), ISLANDS.length - Math.abs(island.def.index - cur));
@@ -526,17 +532,36 @@ export class World {
     }
   }
 
-  // đẩy người chơi khỏi rìa đảo
-  clampToIsland(pos) {
+  // đẩy người chơi / quái khỏi rìa đảo và va chạm công trình lớn (không chặn khi đang bay cao)
+  clampToIsland(pos, bodyRadius = 0.5) {
     const island = this.currentIsland();
     if (!island) return;
-    const dx = pos.x - island.def.center.x, dz = pos.z - island.def.center.z;
+    const cx = island.def.center.x, cy = island.def.center.y, cz = island.def.center.z;
+    const dx = pos.x - cx, dz = pos.z - cz;
     const d2 = dx * dx + dz * dz;
     const max = island.def.radius * 1.06;
     if (d2 > max * max) {
       const d = Math.sqrt(d2);
-      pos.x = island.def.center.x + dx / d * max;
-      pos.z = island.def.center.z + dz / d * max;
+      pos.x = cx + dx / d * max;
+      pos.z = cz + dz / d * max;
+    }
+
+    // Va chạm công trình (pagoda, house, statue, monument)
+    for (const s of island.def.structures || []) {
+      const rMap = { pagoda: 3.1, house: 2.3, statue: 1.4, monument: 1.5 };
+      const baseR = rMap[s.t];
+      if (!baseR) continue;
+      const sx = cx + s.x, sz = cz + s.z;
+      const groundY = island.heightAt(s.x, s.z) + cy;
+      if (pos.y > groundY + 6.5) continue; // bay qua mái
+      const r = baseR * (s.a?.scale || 1) + bodyRadius;
+      const ox = pos.x - sx, oz = pos.z - sz;
+      const od2 = ox * ox + oz * oz;
+      if (od2 < r * r && od2 > 0.0001) {
+        const od = Math.sqrt(od2);
+        pos.x = sx + (ox / od) * r;
+        pos.z = sz + (oz / od) * r;
+      }
     }
   }
 

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { engine } from '../core/engine.js';
 import { buildHumanoid } from '../gfx/humanoid.js';
+import { GltfView } from '../gfx/modelview.js';
 import { cloudPuff, lanternPost } from '../world/props.js';
 
 // Sân khấu 3D cho màn hình chính + tạo nhân vật: đài đá, phù văn, đèn, mây.
@@ -16,9 +17,16 @@ export class PreviewStage {
     this.distT = 7;
     this.active = true;
     this.dragging = false;
+    this.glbs = {};
+    this.lastLook = this.defaultLook();
     this._buildDecor();
     this.setLook(this.defaultLook());
     this._bindDrag();
+  }
+
+  setGlbs(glbs) {
+    this.glbs = glbs || {};
+    this.setLook(this.lastLook);
   }
 
   defaultLook() {
@@ -61,14 +69,33 @@ export class PreviewStage {
   }
 
   setLook(look) {
+    this.lastLook = { ...look };
     if (this.model) {
       this.group.remove(this.model.group);
-      this.model.group.traverse(o => {
-        if (o.geometry) o.geometry.dispose();
-        if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.dispose());
-      });
+      if (!this.model.view?.isGltf) {
+        this.model.group.traverse(o => {
+          if (o.geometry) o.geometry.dispose();
+          if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.dispose());
+        });
+      }
     }
-    this.model = buildHumanoid({ ...look, scale: 1 });
+    const gltf = look?.gender === 'female'
+      ? (this.glbs?.hero_female || this.glbs?.CesiumMan || this.glbs?.Soldier)
+      : (this.glbs?.hero_male || this.glbs?.Soldier || this.glbs?.CesiumMan);
+
+    if (gltf) {
+      const view = new GltfView(gltf, {
+        height: look?.gender === 'female' ? 1.66 : 1.75,
+        yawFix: gltf === this.glbs?.Soldier ? Math.PI : 0,
+        animMap: gltf === this.glbs?.CesiumMan ? { '': 'idle' } : null,
+        robeColor: look?.robeColor,
+        trimColor: look?.trimColor,
+        weapon: look?.weapon
+      });
+      this.model = { group: view.group, view };
+    } else {
+      this.model = buildHumanoid({ ...look, scale: 1 });
+    }
     this.model.group.position.y = 0.72;
     this.model.view.play('idle', 0.01);
     this.group.add(this.model.group);
@@ -100,11 +127,11 @@ export class PreviewStage {
   update(dt, time) {
     this.dist += (this.distT - this.dist) * Math.min(1, dt * 4);
     if (!this.dragging) this.angle += dt * (this.mode === 'menu' ? 0.2 : 0.1);
-    const h = this.mode === 'menu' ? 2.6 : 1.7;
+    const h = this.mode === 'menu' ? 2.4 : 1.75;
     const d = this.dist;
     const cam = engine.camera;
-    cam.position.set(Math.sin(this.angle) * d, h + this.pitch * 2.2, Math.cos(this.angle) * d);
-    cam.lookAt(0, 1.15, 0);
+    cam.position.set(Math.sin(this.angle) * d, h + this.pitch * 1.8, Math.cos(this.angle) * d);
+    cam.lookAt(0, 1.45, 0);
     this.ring.rotation.z = time * 0.5;
     if (this.clouds) this.clouds.rotation.y += dt * 0.008;
     this.model?.view.update(dt);

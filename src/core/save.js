@@ -27,10 +27,26 @@ function openDB() {
 }
 
 function migratePayload(rec) {
-  if (!rec) return null;
+  if (!rec || typeof rec !== 'object') return null;
   if (!rec.version) return { version: SAVE_VERSION, updatedAt: Date.now(), data: rec };
   if (rec.version < SAVE_VERSION) rec.version = SAVE_VERSION;
   return rec;
+}
+
+export function sanitizeSaveData(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const s = { ...raw };
+  s.version = SAVE_VERSION;
+  if (!s.state || typeof s.state !== 'object') s.state = { realm: 0, lv: 0, xp: 0 };
+  if (typeof s.state.realm !== 'number' || s.state.realm < 0) s.state.realm = 0;
+  if (typeof s.state.lv !== 'number' || s.state.lv < 0) s.state.lv = 0;
+  if (typeof s.state.xp !== 'number' || s.state.xp < 0) s.state.xp = 0;
+  if (typeof s.gold !== 'number' || Number.isNaN(s.gold)) s.gold = 0;
+  if (!s.inventory || typeof s.inventory !== 'object') s.inventory = {};
+  if (!s.equipment || typeof s.equipment !== 'object') s.equipment = { weapon: 'thiet_kiem', armor: 'bu_doi', treasure: null };
+  if (!Array.isArray(s.pos) || s.pos.length !== 3) s.pos = [0, 5, 40];
+  if (!s.island) s.island = 'tantu';
+  return s;
 }
 
 export const SaveService = {
@@ -88,8 +104,14 @@ export const SaveService = {
 };
 
 export function saveGame(state, slotKey = 'active') {
-  const versioned = { version: SAVE_VERSION, ...state };
-  try { localStorage.setItem(KEY, JSON.stringify(versioned)); } catch (e) { console.warn('Lưu localStorage thất bại', e); }
+  const versioned = sanitizeSaveData({ version: SAVE_VERSION, ...state });
+  let localOk = false;
+  try {
+    localStorage.setItem(KEY, JSON.stringify(versioned));
+    localOk = true;
+  } catch (e) {
+    console.warn('Lưu localStorage thất bại:', e?.message || e);
+  }
 
   // Phân tách lưu trữ vào IndexedDB theo chuẩn mới
   const worldProgress = {
@@ -120,15 +142,19 @@ export function saveGame(state, slotKey = 'active') {
 export function loadGame() {
   try {
     const raw = localStorage.getItem(KEY);
-    return raw ? JSON.parse(raw) : null;
-  } catch { return null; }
+    if (!raw) return null;
+    return sanitizeSaveData(JSON.parse(raw));
+  } catch (e) {
+    console.warn('Dữ liệu save bị lỗi, bỏ qua bản hỏng:', e?.message || e);
+    return null;
+  }
 }
 
 export async function loadGameAsync(slotKey = 'active') {
   const charRec = await SaveService.get('characterSave', slotKey);
   const worldRec = await SaveService.get('worldProgressSave', slotKey);
   if (charRec?.data && worldRec?.data) {
-    return { version: SAVE_VERSION, ...charRec.data, ...worldRec.data };
+    return sanitizeSaveData({ version: SAVE_VERSION, ...charRec.data, ...worldRec.data });
   }
   return loadGame();
 }

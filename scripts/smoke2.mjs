@@ -67,5 +67,28 @@ assert(a.register('ab', 'x').ok === false, 'tên quá ngắn bị chặn');
 
 // item mới
 assert(ITEMS.linh_thu_cao?.use?.summonPet === 'fox', 'item linh thú cáo tồn tại');
+assert(ITEMS.ho_than_chung?.type === 'treasure', 'pháp bảo Hộ Thân Chung tồn tại');
+
+// save/load corrupt & migration
+const saveMod = await import('../src/core/save.js');
+localStorage.setItem('tgtt_save_v1', '{broken_json');
+assert(saveMod.loadGame() === null, 'loadGame xử lý an toàn JSON hỏng');
+const migrated = saveMod.sanitizeSaveData({ gold: NaN, state: { realm: -1 } });
+assert(migrated.version === saveMod.SAVE_VERSION && migrated.gold === 0 && migrated.state.realm === 0, 'sanitizeSaveData phục hồi & migrate dữ liệu lỗi');
+
+// asset manifest & animation clip mapper & creature silhouettes
+const { assets, MODEL_MANIFEST } = await import('../src/core/assets.js');
+const { matchClipName } = await import('../src/gfx/modelview.js');
+const { buildCreature } = await import('../src/gfx/creature.js');
+assert(MODEL_MANIFEST.hero_male.fallback === 'Soldier' && MODEL_MANIFEST.boss_dragon.priority === 'P1', 'MODEL_MANIFEST đầy đủ P0-P2');
+assert(assets.resolveWithFallback({ Soldier: { ok: 1 } }, 'hero_male')?.ok === 1, 'resolveWithFallback fallback về Soldier');
+assert(matchClipName('Sword_Slash_01') === 'attack1' && matchClipName('Cast_Spell') === 'skill' && matchClipName('Death_01') === 'die', 'matchClipName map đúng animation');
+for (const kind of ['wolf', 'dragon', 'qilin', 'demon_lord', 'heaven_general']) {
+  const c = buildCreature(kind);
+  assert(c && c.group && typeof c.play === 'function' && typeof c.update === 'function', `buildCreature(${kind}) hợp lệ`);
+}
+
+const { CULTIVATOR_MODELS } = await import('../src/gfx/cultivators.js');
+assert(CULTIVATOR_MODELS.length === 20, 'có đủ 20 mẫu nhân vật tu tiên');
 
 console.log('\nSMOKE2 PASS');

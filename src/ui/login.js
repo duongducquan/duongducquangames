@@ -10,8 +10,9 @@ export class LoginFlow {
     this.el = document.createElement('div');
     this.el.id = 'login-screen';
     this.el.className = 'screen hidden';
+    this.el.style.cssText = 'z-index:34;background:radial-gradient(ellipse at 50% 30%, rgba(12,14,19,.58), rgba(8,10,14,.92));color-scheme:dark;';
     this.el.innerHTML = `
-      <div style="background:rgba(12,14,19,.86);backdrop-filter:blur(8px);border:1px solid var(--gold-dim);border-radius:8px;padding:26px 32px;min-width:350px;max-width:420px;width:92vw;box-shadow:0 0 44px rgba(0,0,0,.75)">
+      <div style="background:rgba(12,14,19,.92);backdrop-filter:blur(10px);border:1px solid var(--gold-dim);border-radius:8px;padding:26px 32px;min-width:340px;max-width:420px;width:92vw;box-shadow:0 0 44px rgba(0,0,0,.8)">
         <h2 style="color:var(--gold);text-align:center;letter-spacing:4px;margin:0 0 4px">THẾ GIỚI TU TIÊN</h2>
         <div id="login-sub" style="text-align:center;color:#9b8d6f;font-size:13px;margin-bottom:18px">Đăng nhập tài khoản · Bản chơi đơn offline</div>
         <div id="login-body"></div>

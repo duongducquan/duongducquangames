@@ -32,9 +32,18 @@ export class NPC extends Entity {
     this.islandKey = def.islandKey;
     this.home = new THREE.Vector3(def.x + center.x, 0, def.z + center.z);
     this.pos.copy(this.home);
-    const cm = game.glbs?.CesiumMan;
-    if (cm) {
-      this.view = new GltfView(cm, { height: 1.72, animMap: { '': 'walk' } });
+    const npcGltf = def.role === 'shop'
+      ? (game.glbs?.npc_merchant || game.glbs?.CesiumMan || game.glbs?.Soldier)
+      : (game.glbs?.npc_elder || game.glbs?.Soldier || game.glbs?.CesiumMan);
+    if (npcGltf) {
+      this.view = new GltfView(npcGltf, {
+        height: 1.72,
+        yawFix: npcGltf === game.glbs?.Soldier ? Math.PI : 0,
+        animMap: npcGltf === game.glbs?.CesiumMan ? { '': 'walk' } : null,
+        robeColor: def.look?.robeColor,
+        trimColor: def.look?.trimColor || 0xd8b04a,
+        weapon: def.look?.weapon
+      });
     } else {
       this.view = buildHumanoid(Object.assign({ scale: 1 }, def.look || {}));
     }

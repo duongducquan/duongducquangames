@@ -1,4 +1,6 @@
 import { statsFor, REALMS } from '../systems/cultivation.js';
+import { CULTIVATOR_MODELS } from '../gfx/cultivators.js';
+import { sfx } from '../core/audio.js';
 
 const HAIRS = [['long', 'Thả dài'], ['bun', 'Búi cổ'], ['ponytail', 'Đuôi ngựa'], ['short', 'Ngắn gọn'], ['bald', 'Cạo trọc']];
 const WEAPONS = [['sword', 'Kiếm'], ['saber', 'Đao'], ['spear', 'Thương'], ['fan', 'Phiến'], ['staff', 'Trượng'], ['none', 'Không mang']];
@@ -21,7 +23,17 @@ export class CreationScreen {
     this.el.className = 'screen hidden';
     this.el.innerHTML = `
       <div class="creation-col">
-        <h2>DIỆN MẠO ĐẠO HỮU</h2>
+        <h2>20 MẪU TU TIÊN</h2>
+        <div id="preset-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px;max-height:52vh;overflow-y:auto;padding-right:4px">
+          ${CULTIVATOR_MODELS.map((m, i) => `
+            <div class="opt ${i === 0 ? 'sel' : ''}" data-preset="${m.id}" style="padding:7px 8px;display:flex;align-items:center;gap:6px">
+              <span style="width:12px;height:12px;border-radius:50%;background:${hex(m.robeColor)};border:1px solid ${hex(m.trimColor)};flex-shrink:0"></span>
+              <div style="overflow:hidden">
+                <div style="font-size:12px;color:var(--gold);white-space:nowrap;text-overflow:ellipsis;overflow:hidden">${m.name}</div>
+                <div style="font-size:10px;color:#9b8d6f;white-space:nowrap;text-overflow:ellipsis;overflow:hidden">${m.title}</div>
+              </div>
+            </div>`).join('')}
+        </div>
         <div id="creation-stats"></div>
         <div class="creation-hint">Kéo chuột trên nền để xoay nhân vật 360°</div>
       </div>
@@ -50,7 +62,36 @@ export class CreationScreen {
     document.body.appendChild(this.el);
 
     this.nameInput = this.el.querySelector('#creation-name');
-    this.nameInput.value = NAMES[Math.floor(Math.random() * NAMES.length)];
+    this.nameInput.value = CULTIVATOR_MODELS[0].name;
+    this.look = {
+      gender: CULTIVATOR_MODELS[0].gender,
+      hair: CULTIVATOR_MODELS[0].hair,
+      hairColor: CULTIVATOR_MODELS[0].hairColor,
+      robeColor: CULTIVATOR_MODELS[0].robeColor,
+      trimColor: CULTIVATOR_MODELS[0].trimColor,
+      eyeColor: CULTIVATOR_MODELS[0].eyeColor,
+      weapon: CULTIVATOR_MODELS[0].weapon
+    };
+    this.stage.setLook(this.look);
+
+    this.el.querySelectorAll('[data-preset]').forEach(el => {
+      el.addEventListener('click', () => {
+        const m = CULTIVATOR_MODELS.find(x => x.id === el.dataset.preset);
+        if (!m) return;
+        this.el.querySelectorAll('[data-preset]').forEach(x => x.classList.remove('sel'));
+        el.classList.add('sel');
+        this.look = {
+          gender: m.gender, hair: m.hair, hairColor: m.hairColor,
+          robeColor: m.robeColor, trimColor: m.trimColor, eyeColor: m.eyeColor, weapon: m.weapon
+        };
+        this.nameInput.value = m.name;
+        const mv = this.stage.setLook(this.look);
+        mv.view.play('victory', 0.12);
+        sfx('quest');
+        this._refreshStats();
+      });
+    });
+
     this.el.querySelector('#creation-rand').addEventListener('click', () => {
       this.nameInput.value = NAMES[Math.floor(Math.random() * NAMES.length)];
     });
