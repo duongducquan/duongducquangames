@@ -299,7 +299,10 @@ export class NatureSystem {
   async init(world) {
     const glbs = await loadBirdModels();
     const picks = ['Parrot', 'Flamingo', 'Stork'].map(n => glbs[n]).filter(Boolean);
-    const foxGlb = glbs.Fox || null;
+    // GltfView cần nguyên object gltf (scene + animations) — nạp riêng Fox, lỗi thì bỏ qua
+    const foxGlb = await new Promise(res =>
+      new GLTFLoader().load('models/Fox.glb', g => res(g), undefined, () => res(null))
+    );
     const defs = world.islands;
     for (const [key, island] of defs) {
       const def = island.def;
