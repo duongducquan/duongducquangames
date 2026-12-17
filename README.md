@@ -41,7 +41,9 @@ Máy cảm ứng: joystick trái để di chuyển, nút bên phải để đán
 | Đăng nhập / tài khoản | `src/ui/login.js`, `src/systems/account.js` | Đăng ký, đăng nhập, mã xác thực, quên/đổi mật khẩu, avatar, đăng xuất, phiên chơi khách (guest) | Hoàn thành |
 | 8 đảo tu tiên | `src/world/world.js`, `src/world/terrain.js` | Tân Thủ, Thanh Vân, Kiếm Tiên, Hỏa Diệm, Băng Phách, Long Cung, Ma Vực, Thiên Tùng — địa hình, khí trời, kiến trúc riêng | Hoàn thành |
 | Bản đồ + dịch chuyển | `src/ui/mapPanel.js`, `src/main.js` | Bản đồ thế giới (M), cổng teleport giữa đảo, khóa theo cảnh giới | Hoàn thành |
-| Thành phố GLB | `src/world/cityGlb.js` | Nhà cửa bằng model GLB, phố + quảng trường, stall chợ (lều/thùng gỗ/bao/giá vũ khí), prop quanh nhà (9 loại: thùng, thùng gỗ, pallet, gỗ, đá, xe cút kít, bao, lều, giá vũ khí) | Hoàn thành |
+| Thành phố GLB | `src/world/cityGlb.js` | Nhà cửa bằng model GLB, phố + quảng trường, stall chợ (lều/thùng gỗ/bao/giá vũ khí), giếng nước + đống rơm quanh plaza, prop quanh nhà (20 loại: thùng, thùng gỗ, pallet, gỗ, đá, xe cút kít, bao, lều, giá vũ khí, cầu, rào, sân khấu, giàn giáo, đền đổ nát, xô nước, bia bắn...) | Hoàn thành |
+| Nhà đi vào được | `src/world/world.js`, `src/world/cityGlb.js` | Collision nội thất: tường AABB chừa cửa trước/sau, sàn bước được (platform), gác lửng + thang 6 bậc đi lên được, đồ nội thất GLB trong nhà | Hoàn thành |
+| Tháp leo được | `src/world/world.js`, `src/world/cityGlb.js` | 10 bậc xoắn quanh tháp (mỗi bậc 1 platform bước lên), platform đỉnh tháp, thang GLB nghiêng tựa quanh tháp | Hoàn thành |
 | Đảo bay GLB | `src/world/cityGlb.js` | Đảo lớn gắn model núi GLB + mây GLB bay cùng, đảo nhỏ instanced GLB núi/mây | Hoàn thành |
 | Thiên nhiên GLB | `src/gfx/nature.js`, `src/world/cityGlb.js` | Cây/đá/sen GLB rải full map (instanced, tránh đường + nhà), chim + cáo GLB bay/chạy, chim linh (số cánh/storm) procedural | Hoàn thành |
 | Thời tiết | `src/world/weather.js` | Nắng / mưa, chuyển theo giờ trong game | Hoàn thành |
@@ -62,36 +64,36 @@ Máy cảm ứng: joystick trái để di chuyển, nút bên phải để đán
 | Lưu game | `src/core/save.js` | Tự lưu 20s + thủ công ESC (localStorage), nhiều slot theo tài khoản | Hoàn thành |
 | Âm thanh | `src/core/audio.js` | WebAudio tổng hợp: đánh, kỹ năng, nhặt, UI, môi trường | Hoàn thành |
 | HUD + UI | `src/ui/hud.js`, `src/ui/menu.js`, `src/ui/tutorial.js` | HP/MP/XP, minimap realtime, tracker nhiệm vụ, thanh kỹ năng, hướng dẫn mới game, cài đặt chất lượng Thấp/Cao | Hoàn thành |
-| Tài nguyên GLB | `public/models/`, `src/core/assets.js`, `scripts/gltf2glb.mjs` | 43 file GLB theo folder, manifest 54 entry có fallback; converter gltf→glb nhúng texture; `scripts/check-models.mjs` kiểm tra manifest | Hoàn thành |
+| Tài nguyên GLB | `public/models/`, `src/core/assets.js`, `scripts/gltf2glb.mjs` | 74 file GLB theo folder, manifest 85 entry có fallback; converter gltf→glb nhúng texture; `scripts/check-models.mjs` kiểm tra manifest | Hoàn thành |
 
 ### Cấu trúc model GLB
 
 ```
 public/models/
-  buildings/   — nhà, chợ, trại, tháp (5 GLB + texture nhúng)
+  buildings/   — nhà, chợ, trại, tháp, giếng, rơm, cầu, rào, sân khấu (16 GLB + texture nhúng)
   people/      — dân làng nam/nữ, lính (4 GLB)
   animals/     — cáo, flamingo, vẹt, cò (4 GLB)
-  props/       — thùng, thùng gỗ, bao, lều, giá vũ khí... (10 GLB)
+  props/       — thùng, thùng gỗ, bao, lều, giá vũ khí, thang, cờ, xô, bia bắn... (21 GLB)
   islands/     — núi đồi cho đảo bay, mây (12 GLB)
-  nature/      — cây, đá, sen, thủy sinh (9 GLB)
+  nature/      — cây, đá, sen, thủy sinh, cây đổ, cây lớn (18 GLB)
 ```
 
 ## Tiến độ dự án
 
-**Tổng thể: ~85% bản chơi được một người.**
+**Tổng thể: ~88% bản chơi được một người.**
 
 ### Đã xong (chạy thật, đã test headless browser)
 
-- Toàn bộ bảng chức năng phía trên — 9640 dòng TypeScript/JS, 43 file.
+- Toàn bộ bảng chức năng phía trên — 43 file, gồm nhà đi vào được (tường + cửa + sàn + gác lửng + thang + nội thất GLB), tháp leo được (10 bậc xoắn + thang GLB + đỉnh tháp), giếng nước + đống rơm GLB.
 - Toàn bộ map dùng model GLB: nhà, chợ, đảo bay núi + mây, thiên nhiên, dân làng, động vật.
-- Build production pass, 0 lỗi console khi chơi, model check 54/54 entry hợp lệ.
+- Build production pass, 0 lỗi console khi chơi, model check 85/85 entry hợp lệ (74 file GLB).
 
 ### Đang dở / hạn chế đã biết
 
-- **Nhà đi vào được + lầu + nội thất, thang leo tháp**: chưa làm — cần hệ collision nội thất (hiện chỉ có vòng tròn đẩy ra + độ cao địa hình). Muốn làm thì cần sắp cuộc tiếp theo.
-- **Giếng nước + rơm**: pack KayKit không có model này — đang thay bằng bao/thùng/lều. Muốn thật thì tìm thêm pack GLB khác.
+- **Camera trong nhà nhìn xuyên tường** (backface cull của Three.js) — chấp nhận được với góc nhìn thứ 3.
+- **Gác lửng dùng lưới pallet GLB** mô phỏng sàn — không phải model sàn gỗ riêng.
 - **Hoạt ảnh nhân vật**: thủ tục (không xương GLTF) — đòn đánh đơn giản, không mô phỏng vải/tóc.
-- **Cây đặc biệt** (crystal/dead/coral) và **boss hình thú lớn** (rồng, kỳ lân): vẫn procedural do chưa có GLB tương ứng.
+- **Boss hình thú lớn** (rồng, kỳ lân...) và **kiếm bay**: vẫn procedural — không tìm được GLB CC0 tương ứng (đã thử, chỉ KayKit có sẵn trong repo tải được nhanh).
 
 ### Chưa làm
 
