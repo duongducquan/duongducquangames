@@ -47,7 +47,7 @@ export const SKILLS = [
   },
   {
     id: 'hoa_cau', name: 'Hỏa Cầu Thuật', group: 'Hỏa hệ', icon: '🔥',
-    mp: 22, cd: 5, color: 0xff7733, realmReq: 1,
+    mp: 22, cd: 5, color: 0xff7733, realmReq: 0,
     desc: 'Hỏa cầu nổ tung khi chạm địch.',
     exec(game, p) {
       sfx('fire');
@@ -81,7 +81,7 @@ export const SKILLS = [
   },
   {
     id: 'bang_long', name: 'Băng Long Tam Tiễn', group: 'Băng hệ', icon: '❄️',
-    mp: 24, cd: 6, color: 0x9fd8ff, realmReq: 1,
+    mp: 24, cd: 6, color: 0x9fd8ff, realmReq: 0,
     desc: 'Ba mũi băng tiễn tỏa hình quạt, làm chậm địch.',
     exec(game, p) {
       sfx('ice');
@@ -114,7 +114,7 @@ export const SKILLS = [
   },
   {
     id: 'thien_loi', name: 'Thiên Lôi Trảm', group: 'Lôi hệ', icon: '⚡',
-    mp: 30, cd: 8, color: 0xcce8ff, realmReq: 2,
+    mp: 30, cd: 8, color: 0xcce8ff, realmReq: 0,
     desc: 'Thiên lôi giáng xuống địch gần nhất trong 22m.',
     exec(game, p) {
       sfx('thunder');
@@ -133,7 +133,7 @@ export const SKILLS = [
   },
   {
     id: 'phong_quyen', name: 'Phong Quyển Trảm', group: 'Phong hệ', icon: '🌪️',
-    mp: 28, cd: 9, color: 0xa0ffcc, realmReq: 2,
+    mp: 28, cd: 9, color: 0xa0ffcc, realmReq: 0,
     desc: 'Lốc xoáy trượt tiến, hút và cắt địch trên đường.',
     exec(game, p) {
       sfx('wind');
@@ -157,7 +157,7 @@ export const SKILLS = [
   },
   {
     id: 'khon_long', name: 'Khốn Long Trận', group: 'Trận pháp', icon: '🔮',
-    mp: 36, cd: 14, color: 0xff8844, realmReq: 3,
+    mp: 36, cd: 14, color: 0xff8844, realmReq: 0,
     desc: 'Khai trận pháp tại chỗ, thiêu đốt địch trong 6 giây.',
     exec(game, p) {
       sfx('formation');
@@ -174,7 +174,7 @@ export const SKILLS = [
   },
   {
     id: 'thuan_di', name: 'Thuấn Di Thần Thông', group: 'Thần thông', icon: '✨',
-    mp: 20, cd: 10, color: 0xffe9a0, realmReq: 4,
+    mp: 20, cd: 10, color: 0xffe9a0, realmReq: 0,
     desc: 'Dịch chuyển tức thời 10m về phía trước, bất tử ngắn hạn.',
     exec(game, p) {
       sfx('blink');
