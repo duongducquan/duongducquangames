@@ -1,7 +1,9 @@
 import './style.css';
 import * as THREE from 'three';
 import { engine } from './core/engine.js';
+import { isTouchDevice } from './core/device.js';
 import { input } from './core/input.js';
+import { net } from './core/net.js';
 import { saveGame, loadGame, loadGameAsync } from './core/save.js';
 import { setVolume, sfx } from './core/audio.js';
 import { vfx } from './gfx/vfx.js';
@@ -13,7 +15,7 @@ import { Player } from './entities/player.js';
 import { NPC } from './entities/npc.js';
 import { Enemy } from './entities/enemy.js';
 import { ITEMS } from './systems/items.js';
-import { QUESTS, newQuestState, bump, isComplete } from './systems/quests.js';
+import { QUESTS, newQuestState, bump, isComplete, autoAcceptQuests } from './systems/quests.js';
 import { tribulation } from './systems/tribulation.js';
 import { secretRealm } from './systems/secretRealm.js';
 import { HUD } from './ui/hud.js';
@@ -33,9 +35,10 @@ const REALM_NAMES = ['Luyện Khí', 'Trúc Cơ', 'Kim Đan', 'Nguyên Anh', 'H�
 engine.init(document.querySelector('#app'));
 engine.setSky('#7fb4e0', '#e8f4ee', 0xcfe3d8, 0.0026);
 engine.setShadowFocus(new THREE.Vector3(0, 0, 0));
+if (isTouchDevice()) engine.setQuality('low'); // mobile: pixel ratio 1, tắt shadow/bloom — nhẹ hơn nhiều
 
 const world = new World();
-world.build(engine.scene);
+world.buildCenters();
 world.setVisibility(null);
 
 const game = {
@@ -48,12 +51,13 @@ const game = {
   pet: null, glbs: {},
   cameraYaw: Math.PI, camPitch: 0.35, camDist: 7.5, camSnap: false,
   volume: 0.5, state: 'menu', autosaveT: 20, trackerT: 0, shadowT: 0,
-  hud: null, createdIslands: new Set()
+  hud: null, createdIslands: new Set(),
+  testUnlock: localStorage.getItem('ttx-unlock') === '1' // chế độ thử nghiệm: mở khóa đủ 8 đảo
 };
 
 // nạp model GLB (Soldier/Fox/CesiumMan từ three.js examples + Khronos, CC0)
-assets.loadReady([
-  'Soldier', 'Fox', 'CesiumMan', 'nam',
+const modelsReady = assets.loadReady([
+  'Soldier', 'Fox', 'CesiumMan',
   'home_a', 'home_b', 'tavern', 'market', 'tower_a', 'well', 'grain',
   'sack', 'barrel', 'crate_A_big', 'crate_A_small', 'pallet', 'resource_lumber', 'resource_stone', 'wheelbarrow', 'tent', 'weaponrack',
   'ladder', 'flag_blue', 'flag_red', 'bucket_water', 'bucket_empty', 'bucket_arrows', 'crate_b_big', 'crate_b_small', 'crate_long', 'crate_open', 'target',
@@ -63,14 +67,9 @@ assets.loadReady([
 ]).then(r => {
   game.glbs = r;
   if (typeof stage !== 'undefined') stage.setGlbs(r);
-  // nhà cửa mọi đảo -> model GLB nhiều tầng (KayKit CC0); lỗi model vẫn có hộp fallback
-  buildCityGlb(world, r).catch(err => console.warn('city glb:', err?.message || err));
 });
 loadEnemyLib();
 setVolume(game.volume);
-
-// thác nước + đàn chim GLB + bươm bướm (nạp model Parrot/Flamingo/Stork CC0)
-nature.init(world);
 
 // ---------- hành động game mà các module gọi ngược về ----------
 game.addItem = (id, n = 1) => {
@@ -370,7 +369,7 @@ function switchTo(key) {
 world.onPortal = (portal) => {
   if (game.state !== 'playing' || !game.player) return;
   const p = game.player;
-  if (p.state.realm < portal.req) {
+  if (p.state.realm < portal.req && !game.testUnlock) {
     game.hud.toast(`Cổng chặn đường: cần đạt cảnh giới ${REALM_NAMES[portal.req]}`);
     const dir = new THREE.Vector3(p.pos.x - portal.pos.x, 0, p.pos.z - portal.pos.z).normalize();
     p.pos.addScaledVector(dir, 2.5);
@@ -427,6 +426,7 @@ function updateHud(dt) {
   const p = game.player;
   game.hud.updateBars(p);
   game.hud.updateMinimap(game, dt);
+  game.hud.updateWaypoint(game, dt);
   game.trackerT -= dt;
   if (game.trackerT <= 0) { game.trackerT = 0.6; game.hud.refreshTracker(); }
   game.shadowT -= dt;
@@ -469,6 +469,7 @@ engine.onTick(dt => {
   secretRealm.update(dt, game);
   if (input.pressed('help')) game.tutorial?.show(true);
   p.update(dt);
+  net.tick(dt);
   if (game.pet) game.pet.update(dt);
   for (const n of game.npcs) if (n.islandKey === world.currentKey) n.update(dt, p.pos);
   for (const e of game.enemies) if (e.islandKey === world.currentKey) e.update(dt, p);
@@ -484,6 +485,8 @@ engine.onTick(dt => {
   if (game.autosaveT <= 0) {
     game.autosaveT = 20;
     if (p.state.realm > game.stats.realmMax) game.stats.realmMax = p.state.realm;
+    const granted = autoAcceptQuests(game.quests, p.state.realm, game.testUnlock);
+    if (granted) game.hud.toast(`Tự nhận ${granted} nhiệm vụ — bấm J xem`, 'gold');
     game.saveNow();
     checkAchievements(game);
   }
@@ -544,10 +547,17 @@ input.onLeftDown = (e) => {
 async function startGame(look, name, saved) {
   const chosenLook = saved?.look || look;
   const modelKey = chosenLook?.gender === 'female' ? 'nu' : 'nam';
-  if (!game.glbs[modelKey]) game.glbs[modelKey] = await assets.load(modelKey);
   menu.hide();
   loginFlow.hide();
   creation.hide();
+  // vào world ngay; model nam/nu ~80MB tải ngầm rồi đổi — không chặn trên mobile
+  // shortcut: mobile bỏ tải model 80MB dùng model nhẹ; đổi khi có bản model nén
+  if (!game.glbs[modelKey] && !matchMedia('(pointer: coarse)').matches) {
+    assets.load(modelKey).then(g => {
+      game.glbs[modelKey] = g;
+      if (g && game.player) game.player.setHumanModel(g, chosenLook?.gender === 'female');
+    });
+  }
   stage.active = false;
   stage.group.visible = false;
   game.quests = saved?.quests || newQuestState();
@@ -557,6 +567,8 @@ async function startGame(look, name, saved) {
   game.pins = saved?.pins || [];
   if (game.daily.date !== localDate()) { game.daily = { date: localDate(), counts: {}, claimed: {} }; }
   game.player = new Player(game, saved?.look || look, saved);
+  autoAcceptQuests(game.quests, game.player.state.realm, game.testUnlock); // cấp sẵn nhiệm vụ ngay khi vào game
+  net.init(game); // nối thế giới chia sẻ (chế độ thử nghiệm qua port share)
   game.player.name = saved?.name || name;
   if (saved?.petState) game.pet = new Pet(game, saved.petState);
   if (!saved) {
@@ -586,7 +598,7 @@ async function startGame(look, name, saved) {
   game.camPitch = 0.35;
   game.camSnap = true;
   game.state = 'playing';
-  window.__dbg = { game, world, cam: engine.camera, input, ray: raycaster }; // debug/smoke test: teleport + soi scene
+  window.__dbg = { game, world, cam: engine.camera, input, ray: raycaster, net }; // debug/smoke test: teleport + soi scene
   game.autosaveT = 20;
   game.hud.toast(`Chào mừng, ${game.player.name}!`, 'gold');
   game.hud.centerHint('Chuột trái: đi tới điểm click / đánh địch · Giữ chuột phải kéo: xoay camera · WASD vẫn dùng được · E tương tác');
@@ -602,21 +614,46 @@ const loginFlow = new LoginFlow(() => {
   game.state = 'creation';
   creation.show();
 });
+// ---------- loading: menu hiện ngay, dựng đảo nền dần ----------
+let worldReady = false;
+let pendingPlay = null;
+const bootStatus = document.createElement('div');
+bootStatus.id = 'boot-status';
+bootStatus.style.cssText = 'position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:60;color:#f4d477;font:14px serif;background:rgba(13,18,20,.88);padding:8px 16px;border:1px solid #8fc7c4;border-radius:8px;white-space:nowrap;';
+bootStatus.textContent = 'Đang chuẩn bị thế giới…';
+document.body.appendChild(bootStatus);
+const playWhenReady = fn => () => {
+  if (worldReady) return fn();
+  pendingPlay = fn;
+  bootStatus.textContent = 'Đang dựng thế giới… bạn sẽ vào sau khi xong';
+};
 const menu = new MenuScreen(
-  () => {
+  playWhenReady(() => {
     menu.hide();
     loginFlow.show();
-  },
-  async () => {
+  }),
+  playWhenReady(async () => {
     const s = await loadGameAsync() || loadGame();
     if (s) startGame(null, null, s);
-  }
+  })
 );
 menu.show();
 
+// dựng đảo nền từng đảo; xong thì mở khóa nút chơi, sau đó mới ghép nhà GLB
+(async () => {
+  await world.buildAll(engine.scene, (d, n) => { bootStatus.textContent = `Đang dựng thế giới… ${d}/${n} đảo`; });
+  // thác nước + đàn chim GLB + bươm bướm (nạp model Parrot/Flamingo/Stork CC0)
+  nature.init(world);
+  worldReady = true;
+  bootStatus.style.display = 'none';
+  if (pendingPlay) pendingPlay();
+  // nhà cửa mọi đảo -> model GLB nhiều tầng (KayKit CC0); lỗi model vẫn có hộp fallback
+  modelsReady.then(() => buildCityGlb(world, game.glbs).catch(err => console.warn('city glb:', err?.message || err)));
+})();
+
 // dev: ?auto — vào thẳng thế giới từ save hiện có (kiểm thử headless)
 if (new URLSearchParams(location.search).has('auto')) {
-  (async () => {
+  playWhenReady(async () => {
     const s = await loadGameAsync() || loadGame();
     if (s) { menu.hide(); startGame(null, null, s); }
   })();

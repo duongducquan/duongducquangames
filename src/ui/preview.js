@@ -6,6 +6,14 @@ import { lanternPost } from '../world/props.js';
 import { assets } from '../core/assets.js';
 
 // Sân khấu 3D cho màn hình chính + tạo nhân vật: đài đá, phù văn, đèn, mây.
+
+// demo tự chạy: nhân vật đi/chạy/đánh/nhảy như người thật thay vì đứng như tượng
+const DEMO = [
+  ['idle', 2.0], ['walk', 3.0], ['run', 2.6],
+  ['attack1', 0.5], ['attack2', 0.5], ['attack3', 0.65],
+  ['skill', 1.5], ['jump', 0.9], ['dodge', 0.7], ['victory', 1.4]
+];
+
 export class PreviewStage {
   constructor() {
     this.group = new THREE.Group();
@@ -122,6 +130,7 @@ export class PreviewStage {
     }
     this.model.group.position.y = 0.81;
     this.model.view.play('idle', 0.01);
+    this.demo = { i: 0, t: 0 };
     this.group.add(this.model.group);
     return this.model;
   }
@@ -162,6 +171,16 @@ export class PreviewStage {
     cam.position.set(Math.sin(this.angle) * d, h + this.pitch * 1.8, Math.cos(this.angle) * d);
     cam.lookAt(0, 1.45, 0);
     this.model?.view.update(dt);
+    // chạy demo hoạt ảnh; người dùng đang kéo xoay mô hình thì tạm dừng cho dễ xem
+    if (this.dragging) return;
+    this.demo = this.demo || { i: 0, t: 0 };
+    const step = DEMO[this.demo.i];
+    this.demo.t += dt;
+    if (this.demo.t >= step[1]) {
+      this.demo.t = 0;
+      this.demo.i = (this.demo.i + 1) % DEMO.length;
+      this.model?.view.play(DEMO[this.demo.i][0], 0.25);
+    }
   }
 
   destroy() {

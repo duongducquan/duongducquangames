@@ -37,7 +37,7 @@ export function renderInteractiveMap(container, game, onClose) {
     <div style="margin-top:12px;font-size:12px;color:var(--gold);letter-spacing:1px">DỊCH CHUYỂN NHANH GIỮA 8 ĐẢO (${islDef?.name || ''})</div>
     <div id="worldmap" style="margin-top:8px">
       ${ISLANDS.map((isl) => {
-        const locked = game.player.state.realm < isl.req;
+        const locked = !game.testUnlock && game.player.state.realm < isl.req;
         const here = isl.key === game.world.currentKey;
         const visited = game.stats.islands.includes(isl.key);
         return `
@@ -87,7 +87,7 @@ export function renderInteractiveMap(container, game, onClose) {
     // các đảo
     for (const isl of ISLANDS) {
       if (!isl.center) continue;
-      const locked = game.player.state.realm < isl.req;
+      const locked = !game.testUnlock && game.player.state.realm < isl.req;
       const here = isl.key === game.world.currentKey;
       const cx2 = px(isl.center.x), cz2 = pz(isl.center.z);
       const r2 = Math.max(11, isl.radius * baseScale * zoom * 0.92);
@@ -231,7 +231,7 @@ export function renderInteractiveMap(container, game, onClose) {
       const key = el.dataset.isle;
       const isl = ISLANDS.find((x) => x.key === key);
       if (!isl) return;
-      if (game.player.state.realm < isl.req) {
+      if (!game.testUnlock && game.player.state.realm < isl.req) {
         game.hud.toast(`Cần đạt cảnh giới ${REALMS[isl.req].name} để tới ${isl.name}!`);
         return;
       }

@@ -275,6 +275,35 @@ export const ISLANDS = [
     ],
     gather: [{ item: 'tien_qua', kind: 'herb', color: 0xffe9a0, count: 8 }, { item: 'tieu_kim', kind: 'ore', color: 0xffd24a, count: 7 }],
     chests: [{ x: -66, z: 52, itemId: 'tien_don' }]
+  },
+  {
+    key: 'hoaanhdao', name: 'Đảo Hoa Anh Đào', icon: '🌸', lvRange: '34+', req: 6,
+    radius: 170, heightScale: 38, seed: 99, y: 30,
+    palette: { low: 0x6a9a5a, mid: 0x86b86a, high: 0xe8c0d0, cliff: 0x8a7a72 },
+    sky: { top: '#f4c6d8', bottom: '#fdeef4', fog: 0xf6dce8, fogD: 0.0016, sun: 0xffe8f0, hemiSky: 0xffe0ec },
+    // rừng anh đào (peach hồng) bao quanh rừng trúc (bamboo)
+    trees: [['peach', 300], ['bamboo', 240], ['willow', 50]], rockCount: 25,
+    water: { y: -1.2, color: 0x6fa8c8, opacity: 0.6 },
+    structures: [
+      { t: 'pagoda', x: 0, z: -50, a: { levels: 3, wallColor: 0xe8d8c8, roofColor: 0xc06a7a, trimColor: 0xffd24a, scale: 2 } },
+      { t: 'gate', x: 0, z: -24, ry: 0, a: { scale: 1.5, color: 0xc06a7a, trim: 0xffd24a } },
+      { t: 'house', x: -42, z: -18, a: { w: 3.6 } },
+      { t: 'house', x: 46, z: -22, a: { w: 3.4 } },
+      { t: 'lanternPost', x: -14, z: 2, a: { color: 0xffd0e0 } },
+      { t: 'lanternPost', x: 14, z: 2, a: { color: 0xffd0e0 } },
+      { t: 'brazier', x: 0, z: -36, a: {} },
+      { t: 'cultivationTable', x: 0, z: 12, a: { color: 0xf0a0c0 } }
+    ],
+    npcs: [
+      { id: 'hoa_tien_co', name: 'Hoa Tiên Cô', role: 'quest', x: 0, z: -34, look: { gender: 'female', hair: 'long', robeColor: 0xe8a0b8, weapon: 'fan' } },
+      { id: 'truc_lu_gio', name: 'Trúc Lư Gió', role: 'shop', x: -20, z: 4, look: { hair: 'bun', robeColor: 0x6a8a5a, weapon: 'staff' } }
+    ],
+    enemies: [
+      { type: 'thien_binh', count: 6, x: -50, z: 50, r: 40 },
+      { type: 'hoang_lang', count: 8, x: 60, z: 70, r: 50 }
+    ],
+    gather: [{ item: 'tien_qua', kind: 'herb', color: 0xf0a0c0, count: 20 }],
+    chests: [{ x: -60, z: 50, itemId: 'tien_don' }]
   }
 ];
 
@@ -297,7 +326,7 @@ export class World {
     this.onPortal = null; // callback(portal) do main gán
   }
 
-  build(scene) {
+  buildCenters() {
     const ringR = 4200; // đủ xa để đại đảo (bán kính 2600) không đè tâm đảo láng giềng
     // gán tâm trước cho tất cả đảo — cổng cần center của đảo láng giềng
     ISLANDS.forEach((def, i) => {
@@ -305,7 +334,12 @@ export class World {
       def.center = new THREE.Vector3(Math.cos(ang) * ringR, def.y, Math.sin(ang) * ringR);
       def.index = i;
     });
-    ISLANDS.forEach((def) => {
+  }
+
+  // dựng đảo nền từng đảo một, nhường trình duyệt giữa các đảo để menu không bị đơ
+  async buildAll(scene, onProgress = null) {
+    let done = 0;
+    for (const def of ISLANDS) {
       const island = makeIsland(def);
       // Terrain and scenery are authored in island-local coordinates.
       // Place the complete island group at its world-space center.
@@ -325,7 +359,10 @@ export class World {
       this._makeIslets(island, def);
       this._makePath(island, def);
       this._makeFireflies(island, def);
-    });
+      done++;
+      onProgress?.(done, ISLANDS.length);
+      await new Promise(r => setTimeout(r, 0)); // nhường trình duyệt vẽ menu giữa các đảo
+    }
     this._makeCloudSea(scene);
   }
 
@@ -898,7 +935,7 @@ export class World {
       const dir = new THREE.Vector3().subVectors(target.center, def.center).setY(0).normalize();
       const px = dir.x * R * 0.72, pz = dir.z * R * 0.72;
       const h = island.heightAt(px, pz);
-      const color = ['#7fe0a0', '#7fb4ff', '#a0e8f0', '#ff8a4c', '#9fd8ff', '#7fe0d8', '#a84cff', '#ffe9a0'][ti];
+      const color = ['#7fe0a0', '#7fb4ff', '#a0e8f0', '#ff8a4c', '#9fd8ff', '#7fe0d8', '#a84cff', '#ffe9a0', '#ffb0d0'][ti];
       const mesh = portalMesh(new THREE.Color(color));
       mesh.position.set(px, h, pz);
       mesh.lookAt(0, h, 0);

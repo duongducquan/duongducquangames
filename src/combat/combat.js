@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { vfx } from '../gfx/vfx.js';
 import { sfx } from '../core/audio.js';
 import { bump } from '../systems/quests.js';
+import { net } from '../core/net.js';
 
 // Chém hình cung trước mặt
 export function hitArc(game, src, pos, yaw, range, arcDeg, dmg, color) {
@@ -35,5 +36,6 @@ export function areaDamage(game, pos, r, dmg, color) {
       hitAny = true;
     }
   }
+  net.pvpBlast(pos, r, dmg); // PvP: chiêu vùng cũng trúng người chơi khác
   return hitAny;
 }

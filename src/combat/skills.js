@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { vfx } from '../gfx/vfx.js';
 import { sfx } from '../core/audio.js';
 import { areaDamage, hitArc } from './combat.js';
+import { net } from '../core/net.js';
 
 // 8 nhóm kỹ năng — index trùng phím 1..8.
 export const SKILLS = [
@@ -25,6 +26,10 @@ export const SKILLS = [
               vfx.burst(pos, { color: 0xaaddff, count: 12, speed: 4, size: 0.3, life: 0.4, sprite: 'magic' });
               return false;
             }
+          }
+          if (net.pvpPoint(pos, 2.6, dmg) !== null) { // trúng người chơi khác
+            vfx.burst(pos, { color: 0xaaddff, count: 12, speed: 4, size: 0.3, life: 0.4, sprite: 'magic' });
+            return false;
           }
           const gh = game.world.heightAt(pos.x, pos.z);
           if (pos.y < gh) return false;
@@ -104,6 +109,10 @@ export const SKILLS = [
                 return false;
               }
             }
+            if (net.pvpPoint(pos, 2.2, dmg) !== null) { // trúng người chơi khác
+              vfx.burst(pos, { color: 0x9fd8ff, count: 14, speed: 4, size: 0.3, life: 0.5 });
+              return false;
+            }
             const gh = game.world.heightAt(pos.x, pos.z);
             if (pos.y < gh) return false;
             return true;
@@ -150,6 +159,11 @@ export const SKILLS = [
           if (e.dead || e.respawn > 0 || e.islandKey !== game.world.currentKey || hitSet.has(e)) continue;
           if (e.dist2To(pos) < 9) { hitSet.add(e); game.damageEnemy(e, dmg, 0xa0ffcc); }
         }
+        for (const [id, rem] of net.remotes) { // lốc cũng cắt người chơi khác, mỗi người 1 lần
+          if (rem.dead || rem.island !== game.world.currentKey || hitSet.has(id)) continue;
+          const dx = rem.group.position.x - pos.x, dz = rem.group.position.z - pos.z;
+          if (dx * dx + dz * dz < 9) { hitSet.add(id); net.pvpHit(id, dmg); }
+        }
       }, 90);
       const move = setInterval(() => { traveled += 0.5; }, 90);
       setTimeout(() => { clearInterval(tornado); clearInterval(move); }, 2400);
@@ -169,6 +183,7 @@ export const SKILLS = [
           if (e.dead || e.respawn > 0 || e.islandKey !== game.world.currentKey) continue;
           if (e.dist2To(handle.pos) < handle.r * handle.r) game.damageEnemy(e, dmg, 0xff8844);
         }
+        net.pvpBlast(handle.pos, handle.r, dmg); // trận pháp đốt cả người chơi khác
       }, 1000);
     }
   },

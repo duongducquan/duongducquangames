@@ -38,9 +38,9 @@ export class Entity {
     return dx * dx + dz * dz;
   }
 
-  takeDamage(amount) {
+  takeDamage(amount, defFactor = 0.5) {
     if (this.dead) return 0;
-    const dmg = Math.max(1, Math.round(amount - this.def * 0.5));
+    const dmg = Math.max(1, Math.round(amount - this.def * defFactor));
     this.hp -= dmg;
     this.lastDamagedAt = performance.now() / 1000;
     if (this.hp <= 0) { this.hp = 0; this.dead = true; }

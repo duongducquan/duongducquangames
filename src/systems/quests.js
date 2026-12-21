@@ -1,5 +1,6 @@
 // Nhiệm vụ: 8 nhiệm vụ chính (mỗi đảo 1) + nhiệm vụ phụ đảo đầu.
 // objective: {kind:'talk'|'kill'|'collect'|'reach'|'boss', target, count, text}
+import { ISLANDS } from '../world/world.js';
 export const QUESTS = {
   // ----- chính -----
   m_tantu: {
@@ -90,6 +91,21 @@ export const QUESTS = {
 };
 
 export function newQuestState() { return { active: [], done: [], progress: {} }; }
+
+// tự cấp sẵn nhiệm vụ khả dụng vào tracker (vào game, ngày mới, tăng cảnh giới) — khỏi chạy tới NPC nhận
+export function autoAcceptQuests(state, realm, allUnlocked = false) {
+  let added = 0;
+  for (const q of Object.values(QUESTS)) {
+    if (state.active.includes(q.id) || state.done.includes(q.id)) continue;
+    const prev = Object.values(QUESTS).find(pq => pq.next === q.id);
+    if (prev && !state.done.includes(prev.id)) continue;
+    const isl = ISLANDS.find(i => i.key === q.island);
+    if (!allUnlocked && isl && realm < isl.req) continue;
+    state.active.push(q.id);
+    added++;
+  }
+  return added;
+}
 
 export function questProgress(state, questId) {
   return state.progress[questId] || QUESTS[questId].objectives.map(() => 0);

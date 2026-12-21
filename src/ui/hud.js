@@ -5,6 +5,7 @@ import { QUESTS, questProgress } from '../systems/quests.js';
 import { REALMS, xpNeed, realmLabel, canBreakthrough, breakthroughPill } from '../systems/cultivation.js';
 import { ISLANDS, ISLAND_INDEX } from '../world/world.js';
 import { input } from '../core/input.js';
+import { net } from '../core/net.js';
 import { isTouchDevice } from '../core/device.js';
 import { setVolume, sfx } from '../core/audio.js';
 import { DAILY_TASKS, CHECKIN_REWARDS, ACHIEVEMENTS, libraryRows, checkinInfo, claimDaily, claimCheckin } from '../systems/progress.js';
@@ -25,6 +26,11 @@ export class HUD {
     this.selectedItem = null;
     this.centerTab = 'daily';
     this.mmTimer = 0;
+    this.pin = null; // null | {x,z} điểm hẹn | {remote:id} ghim đồng đội
+    this.arrow = null;
+    this.mmDots = [];
+    this.mmZoom = 1; // 1|2|3 — zoom bản đồ tròn
+    this.arrowT = 0;
   }
 
   build(game) {
@@ -37,8 +43,9 @@ export class HUD {
         <div class="bar hp"><div class="fill"></div><div class="txt"></div></div>
         <div class="bar mp"><div class="fill"></div><div class="txt"></div></div>
         <div class="bar xp"><div class="fill"></div></div>
+        <div id="net-badge" style="display:none"></div>
       </div>
-      <div id="minimap-wrap"><canvas id="minimap" width="180" height="180"></canvas><div id="minimap-island"></div></div>
+      <div id="minimap-wrap"><canvas id="minimap" width="180" height="180"></canvas><div id="minimap-island"></div><button id="mm-zoom" title="Zoom bản đồ (hoặc lăn chuột)">🔍 1x</button></div>
       <div id="quest-tracker"><h4>NHIỆM VỤ</h4><div class="list"></div></div>
       <div id="hud-buttons">
         <button class="hbtn" data-panel="bag" title="Túi đồ (I)">🎒</button>
@@ -54,6 +61,8 @@ export class HUD {
       <div id="interact-prompt" class="hidden"></div>
       <div id="center-hint" class="hidden"></div>
       <div id="toasts"></div>
+      <div id="chat-log"></div>
+      <div id="chat-bar" class="hidden"><input id="chat-input" maxlength="120" placeholder="Nhắn mọi người… (Enter gửi · Esc hủy)"></div>
       <div id="dialogue-box" class="hidden"></div>
       <div id="breakthrough-flash"></div>
       <div id="touch-ui">
@@ -69,11 +78,46 @@ export class HUD {
           <button class="tbtn" data-t="jump">Nhảy</button>
           <button class="tbtn" data-t="fly">Bay</button>
           <button class="tbtn" data-t="map">Bản đồ</button>
+        <button class="tbtn" data-t="chat">💬</button>
         </div>
       </div>
     `;
     document.body.appendChild(root);
     this.root = root;
+    $('#minimap').addEventListener('click', e => this.onMinimapClick(e));
+    // zoom bản đồ: lăn chuột hoặc bấm nút 🔍 (1x → 2x → 3x)
+    $('#minimap').addEventListener('wheel', e => {
+      e.preventDefault();
+      this.mmZoom = e.deltaY > 0 ? Math.max(1, this.mmZoom - 1) : Math.min(3, this.mmZoom + 1);
+      this.mmTimer = 0;
+    }, { passive: false });
+    $('#mm-zoom').addEventListener('click', () => {
+      this.mmZoom = this.mmZoom >= 3 ? 1 : this.mmZoom + 1;
+      this.mmTimer = 0;
+    });
+
+    // ---------- chat ----------
+    const chatInput = $('#chat-input');
+    chatInput.addEventListener('keydown', e => {
+      e.stopPropagation();
+      if (e.code === 'Enter') {
+        const text = chatInput.value.trim();
+        if (text) { net.sendChat(text); this.chatMessage(this.game.player?.name || 'Bạn', text); }
+        chatInput.value = '';
+        $('#chat-bar').classList.add('hidden');
+        chatInput.blur();
+      } else if (e.code === 'Escape') {
+        chatInput.value = '';
+        $('#chat-bar').classList.add('hidden');
+        chatInput.blur();
+      }
+    });
+    addEventListener('keydown', e => {
+      if (e.code !== 'Enter' || !$('#chat-bar').classList.contains('hidden')) return;
+      const tag = document.activeElement?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if (this.game?.state === 'playing') { e.preventDefault(); this.openChat(); }
+    });
 
     // skillbar
     const sb = $('#skillbar');
@@ -120,9 +164,10 @@ export class HUD {
     zone.addEventListener('pointerdown', e => {
       joyId = e.pointerId;
       cx = e.clientX; cy = e.clientY;
+      const zr = zone.getBoundingClientRect(); // base nằm trong zone → toạ độ phải trừ gốc zone
       base.style.display = 'block';
-      base.style.left = (cx - 55) + 'px';
-      base.style.top = (cy - 55) + 'px';
+      base.style.left = (cx - zr.left - 55) + 'px';
+      base.style.top = (cy - zr.top - 55) + 'px';
       knob.style.left = '31px'; knob.style.top = '31px';
       zone.setPointerCapture(e.pointerId);
     });
@@ -152,6 +197,7 @@ export class HUD {
         e.preventDefault();
         if (name === 'fly') input.touchPress('fly');
         else if (name === 'map') this.togglePanel('map');
+        else if (name === 'chat') this.openChat();
         else if (name === 'interact') input.touchPress('interact');
         else if (name === 'jump') input.touchPress('jump');
         else if (name === 'dodge') input.touchPress('dodge');
@@ -173,6 +219,34 @@ export class HUD {
   }
 
   // ---------- toast & float ----------
+  netBadge(text, ok) {
+    const b = this.root.querySelector('#net-badge');
+    if (!b) return;
+    b.textContent = text;
+    b.style.display = 'block';
+    b.style.color = ok ? '#8ee8b8' : '#e08a7a';
+  }
+
+  openChat() {
+    if (this.game?.state !== 'playing') return;
+    $('#chat-bar').classList.remove('hidden');
+    $('#chat-input').focus();
+  }
+
+  chatMessage(name, text) {
+    const log = $('#chat-log');
+    if (!log) return;
+    const div = document.createElement('div');
+    div.className = 'chat-msg';
+    const nm = document.createElement('b');
+    nm.textContent = name + ': ';
+    div.appendChild(nm);
+    div.appendChild(document.createTextNode(text)); // text node: không chèn HTML
+    log.appendChild(div);
+    while (log.children.length > 6) log.firstChild.remove();
+    setTimeout(() => div.remove(), 15000);
+  }
+
   toast(msg, cls = '') {
     const t = document.createElement('div');
     t.className = 'toast ' + cls;
@@ -278,7 +352,7 @@ export class HUD {
     const W = 180, cx = 90, cy = 90;
     const island = game.world.currentIsland();
     ctx.clearRect(0, 0, W, W);
-    if (!island) return;
+    if (!island) { this.mmDots = []; return; }
     const def = island.def;
     const tp = getTimePhase(game.engine.dayTime);
     const wName = weather.currentWeather || 'Nắng';
@@ -287,42 +361,82 @@ export class HUD {
     const hh = String(Math.floor(dayClock)).padStart(2, '0');
     const mm = String(Math.floor((dayClock % 1) * 60)).padStart(2, '0');
     $('#minimap-island').textContent = `${def.icon} ${def.name} · ${tp.icon}${tp.name} · 🕐 ${hh}:${mm} · ${weatherIcon(wName)}${wName}`;
-    const scale = 84 / def.radius;
+    const zoom = this.mmZoom || 1;
+    const scale = 84 / def.radius * zoom;
+    const p0 = game.player;
+    const fx = zoom > 1 && p0 ? p0.pos.x : def.center.x; // zoom > 1: tâm bản đồ theo người chơi
+    const fz = zoom > 1 && p0 ? p0.pos.z : def.center.z;
+    const zoomBtn = $('#mm-zoom');
+    if (zoomBtn.textContent !== `🔍 ${zoom}x`) zoomBtn.textContent = `🔍 ${zoom}x`;
     // nền đảo
     ctx.save();
     ctx.beginPath();
     ctx.arc(cx, cy, 88, 0, Math.PI * 2);
     ctx.clip();
     ctx.fillStyle = 'rgba(60,80,50,0.55)';
-    ctx.beginPath(); ctx.arc(cx, cy, def.radius * scale, 0, Math.PI * 2); ctx.fill();
-    // công trình
+    ctx.beginPath(); ctx.arc(cx + (def.center.x - fx) * scale, cy + (def.center.z - fz) * scale, def.radius * scale, 0, Math.PI * 2); ctx.fill();
+    // công trình (tọa độ local theo tâm đảo)
     ctx.fillStyle = 'rgba(216,176,74,0.8)';
     for (const s of def.structures) {
-      ctx.fillRect(cx + s.x * scale - 2, cy + s.z * scale - 2, 4, 4);
+      ctx.fillRect(cx + (def.center.x + s.x - fx) * scale - 2, cy + (def.center.z + s.z - fz) * scale - 2, 4, 4);
     }
     // cổng
     for (const p of game.world.portals) {
       if (p.islandKey !== game.world.currentKey) continue;
       ctx.fillStyle = '#' + new THREE.Color(p.color).getHexString();
-      const x = cx + (p.pos.x - def.center.x) * scale, y = cy + (p.pos.z - def.center.z) * scale;
+      const x = cx + (p.pos.x - fx) * scale, y = cy + (p.pos.z - fz) * scale;
       ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill();
     }
     // npc
     ctx.fillStyle = '#ffe9a0';
     for (const n of game.npcs) {
-      const x = cx + (n.pos.x - def.center.x) * scale, y = cy + (n.pos.z - def.center.z) * scale;
+      const x = cx + (n.pos.x - fx) * scale, y = cy + (n.pos.z - fz) * scale;
       ctx.beginPath(); ctx.arc(x, y, 3, 0, Math.PI * 2); ctx.fill();
     }
     // quái
     ctx.fillStyle = '#e05a4a';
     for (const e of game.enemies) {
       if (e.dead || e.respawn > 0) continue;
-      const x = cx + (e.pos.x - def.center.x) * scale, y = cy + (e.pos.z - def.center.z) * scale;
+      const x = cx + (e.pos.x - fx) * scale, y = cy + (e.pos.z - fz) * scale;
       ctx.beginPath(); ctx.arc(x, y, e.boss ? 4 : 2.4, 0, Math.PI * 2); ctx.fill();
     }
-    // người chơi (tam giác hướng nhìn)
+    // người chơi + đồng đội + ghim đường đi
     const p = game.player;
-    const px = cx + (p.pos.x - def.center.x) * scale, py = cy + (p.pos.z - def.center.z) * scale;
+    const px = cx + (p.pos.x - fx) * scale, py = cy + (p.pos.z - fz) * scale;
+    this.mmDots = [];
+    for (const [id, r] of net.remotes) {
+      if (r.island !== game.world.currentKey) continue;
+      const x = cx + (r.group.position.x - fx) * scale, y = cy + (r.group.position.z - fz) * scale;
+      this.mmDots.push({ id, name: r.name, x, y });
+      ctx.fillStyle = '#54c8ff';
+      ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(x, y, 3.4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      // hiện tên bạn bè bên cạnh chấm xanh
+      const label = r.name.length > 10 ? r.name.slice(0, 10) + '…' : r.name;
+      ctx.font = 'bold 9px sans-serif';
+      ctx.strokeStyle = 'rgba(0,0,0,.85)'; ctx.lineWidth = 2.5;
+      ctx.strokeText(label, x + 5, y + 3);
+      ctx.fillStyle = '#bfe8ff';
+      ctx.fillText(label, x + 5, y + 3);
+    }
+    const pinT = this.pinTarget();
+    if (pinT) {
+      const x = cx + (pinT.tx - fx) * scale, y = cy + (pinT.tz - fz) * scale;
+      ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 3]);
+      ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(x, y); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.save(); ctx.translate(x, y); ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = '#ffd24a'; ctx.fillRect(-3.4, -3.4, 6.8, 6.8); ctx.restore();
+      if (this.pin.remote) { // ghim bạn bè: hiện tên tại điểm ghim
+        const pr = net.remotes.get(this.pin.remote);
+        if (pr) {
+          ctx.font = 'bold 9px sans-serif';
+          ctx.strokeStyle = 'rgba(0,0,0,.85)'; ctx.lineWidth = 2.5;
+          ctx.strokeText(pr.name, x + 6, y - 5);
+          ctx.fillStyle = '#ffd24a'; ctx.fillText(pr.name, x + 6, y - 5);
+        }
+      }
+    }
     ctx.save();
     ctx.translate(px, py);
     ctx.rotate(-p.yaw);
@@ -332,6 +446,80 @@ export class HUD {
     ctx.closePath(); ctx.fill();
     ctx.restore();
     ctx.restore();
+  }
+
+  // ---------- ghim đường đi ----------
+  // đích hiện tại: {tx, tz} hoặc null; ghim đồng đội tự bám theo người đó
+  pinTarget() {
+    if (!this.pin || !this.game) return null;
+    if (this.pin.remote) {
+      const r = net.remotes.get(this.pin.remote);
+      return r ? { tx: r.group.position.x, tz: r.group.position.z } : (this.pin = null);
+    }
+    return { tx: this.pin.x, tz: this.pin.z };
+  }
+
+  onMinimapClick(e) {
+    const game = this.game;
+    const island = game.world?.currentIsland();
+    if (!island || !game.player) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const mx = (e.clientX - rect.left) * 180 / rect.width;
+    const my = (e.clientY - rect.top) * 180 / rect.height;
+    const zoom = this.mmZoom || 1;
+    const scale = 84 / island.def.radius * zoom;
+    const p = game.player;
+    const fx = zoom > 1 ? p.pos.x : island.def.center.x;
+    const fz = zoom > 1 ? p.pos.z : island.def.center.z;
+    // trúng chấm đồng đội → ghim theo người
+    for (const d of this.mmDots) {
+      if (Math.hypot(d.x - mx, d.y - my) <= 9) {
+        this.pin = { remote: d.id };
+        this.toast(`Đã ghim ${d.name} — mũi tên vàng dẫn đường`, 'gold');
+        return;
+      }
+    }
+    const wx = fx + (mx - 90) / scale;
+    const wz = fz + (my - 90) / scale;
+    // click gần chính mình → bỏ ghim
+    if (Math.hypot(p.pos.x - wx, p.pos.z - wz) * scale <= 9) {
+      if (this.pin) { this.pin = null; this.toast('Đã bỏ ghim đường đi'); }
+      return;
+    }
+    this.pin = { x: wx, z: wz };
+    this.toast(`Đã ghim điểm hẹn — cách ${Math.round(Math.hypot(wx - p.pos.x, wz - p.pos.z))}m`, 'gold');
+  }
+
+  // mũi tên vàng bay trên đầu + cột sáng đánh dấu đích
+  updateWaypoint(game, dt) {
+    const p = game.player;
+    if (!p) return;
+    if (!this.arrow) {
+      this.arrow = new THREE.Group();
+      const mat = new THREE.MeshBasicMaterial({ color: 0xffd24a });
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.52, 4), mat);
+      cone.rotation.x = Math.PI / 2; cone.position.z = 0.4; // chỉ ra trước theo +Z
+      this.arrow.add(cone);
+      const halo = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.32, 20),
+        new THREE.MeshBasicMaterial({ color: 0xffd24a, side: THREE.DoubleSide, transparent: true, opacity: 0.75 }));
+      halo.rotation.x = -Math.PI / 2;
+      this.arrow.add(halo);
+      game.scene.add(this.arrow);
+      this.beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 44, 10, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0xffd24a, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide }));
+      game.scene.add(this.beacon);
+    }
+    const t = this.pinTarget();
+    if (!t) { this.arrow.visible = this.beacon.visible = false; return; }
+    this.arrowT += dt;
+    const dx = t.tx - p.pos.x, dz = t.tz - p.pos.z, dist = Math.hypot(dx, dz);
+    // tới nơi rồi thì tự bỏ ghim điểm hẹn (ghim đồng đội giữ lại)
+    if (!this.pin.remote && dist < 2.5) { this.pin = null; this.toast('Đã đến điểm ghim'); return; }
+    this.arrow.visible = true;
+    this.arrow.position.set(p.pos.x, p.pos.y + 2.35 + Math.sin(this.arrowT * 3) * 0.09, p.pos.z);
+    this.arrow.rotation.y = Math.atan2(dx, dz);
+    this.beacon.visible = true;
+    this.beacon.position.set(t.tx, game.world.heightAt(t.tx, t.tz) + 22, t.tz);
   }
 
   // ---------- quest tracker ----------
@@ -499,6 +687,8 @@ export class HUD {
           <button class="btn small" id="set-q">${g.engine.quality === 'high' ? 'Cao' : 'Thấp'}</button></div>
         <div class="set-row"><span>Quang hiệu (bloom)</span>
           <button class="btn small" id="set-bloom">${g.engine.bloomPref ? 'Bật' : 'Tắt'}</button></div>
+        <div class="set-row"><span>Thử nghiệm · mở khóa đủ 8 đảo</span>
+          <button class="btn small" id="set-unlock">${g.testUnlock ? 'Đang bật' : 'Tắt'}</button></div>
         <div class="set-row"><span>Hướng dẫn Tân Thủ</span><button class="btn small" id="set-tut">Xem lại [H]</button></div>
         <div class="set-row"><span>Lưu game</span><button class="btn small" id="set-save">Lưu ngay</button></div>
         <div class="set-row"><span>Về màn hình chính</span><button class="btn small" id="set-menu">Thoát</button></div>
@@ -526,6 +716,12 @@ export class HUD {
       P.querySelector('#set-bloom').addEventListener('click', e => {
         g.engine.setBloom(!g.engine.bloomPref);
         e.target.textContent = g.engine.bloomPref ? 'Bật' : 'Tắt';
+      });
+      P.querySelector('#set-unlock').addEventListener('click', e => {
+        g.testUnlock = !g.testUnlock;
+        localStorage.setItem('ttx-unlock', g.testUnlock ? '1' : '0');
+        e.target.textContent = g.testUnlock ? 'Đang bật' : 'Tắt';
+        this.toast(g.testUnlock ? 'Đã mở khóa dịch chuyển đủ 8 đảo (thử nghiệm)' : 'Đã tắt mở khóa đảo', 'gold');
       });
       P.querySelector('#set-tut')?.addEventListener('click', () => { this.closePanel(); g.tutorial?.show(true); });
       P.querySelector('#pw-ok')?.addEventListener('click', () => {

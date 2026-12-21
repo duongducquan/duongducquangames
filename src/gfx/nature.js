@@ -221,6 +221,58 @@ export function butterflySwarm(center, { count = 10, range = 14, color = 0xffd0e
   return group;
 }
 
+// ================= THÚ NUÔI (mèo/gà/chó/vịt) =================
+// Project chưa có GLB cho các con này → dựng thấp đa giác từ primitive, phong cách đồng bộ game.
+function farmAnimal(kind) {
+  const g = new THREE.Group();
+  g.name = 'farm-' + kind;
+  const mat = c => new THREE.MeshLambertMaterial({ color: c });
+  const box = (w, h, d, c, x, y, z, rx = 0, rz = 0) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(c));
+    m.position.set(x, y, z); m.rotation.x = rx; m.rotation.z = rz; g.add(m); return m;
+  };
+  const sph = (r, c, x, y, z, sy = 1) => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 6), mat(c));
+    m.position.set(x, y, z); m.scale.y = sy; g.add(m); return m;
+  };
+  const legs = (c, y, h, xs, zs, w = 0.1) => {
+    for (const x of xs) for (const z of zs) box(w, h, w, c, x, y, z);
+  };
+  if (kind === 'cat') { // mèo tam thể cam
+    box(0.5, 0.34, 0.85, 0xd98a4a, 0, 0.45, 0);
+    sph(0.22, 0xd98a4a, 0, 0.72, 0.48);
+    sph(0.1, 0xf0e0c8, 0, 0.55, 0.42); // ngực trắng
+    box(0.09, 0.2, 0.06, 0xd98a4a, -0.12, 0.92, 0.48, 0, 0.25);
+    box(0.09, 0.2, 0.06, 0xd98a4a, 0.12, 0.92, 0.48, 0, -0.25); // tai
+    box(0.07, 0.07, 0.55, 0xd98a4a, 0, 0.6, -0.6, -0.6); // đuôi
+    legs(0xd98a4a, 0.16, 0.32, [-0.17, 0.17], [-0.28, 0.28]);
+  } else if (kind === 'dog') { // chó nâu
+    box(0.55, 0.45, 1.0, 0x8a5a3a, 0, 0.55, 0);
+    box(0.4, 0.4, 0.45, 0x8a5a3a, 0, 0.85, 0.55);
+    box(0.18, 0.15, 0.25, 0x6a4028, 0, 0.75, 0.85); // mõm
+    box(0.12, 0.28, 0.08, 0x6a4028, -0.22, 0.85, 0.5, 0, 0.35);
+    box(0.12, 0.28, 0.08, 0x6a4028, 0.22, 0.85, 0.5, 0, -0.35); // tai cụp
+    box(0.08, 0.08, 0.45, 0x8a5a3a, 0, 0.85, -0.65, -0.7); // đuôi vểnh
+    legs(0x8a5a3a, 0.2, 0.4, [-0.2, 0.2], [-0.35, 0.35], 0.12);
+  } else if (kind === 'chicken') { // gà trắng
+    sph(0.3, 0xf0ead8, 0, 0.45, 0, 0.85);
+    sph(0.16, 0xf0ead8, 0, 0.82, 0.22);
+    box(0.06, 0.12, 0.16, 0xc0392b, 0, 0.98, 0.22); // mào
+    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.16, 4), mat(0xe0a030));
+    beak.position.set(0, 0.82, 0.42); beak.rotation.x = Math.PI / 2; g.add(beak);
+    box(0.05, 0.32, 0.14, 0xd8d0b8, 0, 0.68, -0.32, 0.5); // đuôi xòe
+    legs(0xe0a030, 0.1, 0.2, [-0.1, 0.1], [0], 0.05);
+  } else { // vịt (vịt trời đầu xanh)
+    sph(0.32, 0x6a5a4a, 0, 0.42, 0, 0.8);
+    sph(0.17, 0x2a6a3a, 0, 0.78, 0.26);
+    box(0.14, 0.06, 0.22, 0xe0a030, 0, 0.76, 0.46); // mỏ dẹt
+    box(0.16, 0.1, 0.25, 0x3a3028, 0, 0.55, -0.38, -0.4); // đuôi
+    box(0.06, 0.18, 0.4, 0x8a7a68, -0.3, 0.45, 0);
+    box(0.06, 0.18, 0.4, 0x8a7a68, 0.3, 0.45, 0); // cánh
+  }
+  return g;
+}
+
 // ================= QUẢN LÝ NATURE =================
 // ================= CÁNH HOA & ĐÀN CÁO =================
 // Cánh hoa hồng bay lượn rồi rơi vòng lại quanh đảo — hiệu ứng tu tiên kinh điển
@@ -284,6 +336,28 @@ function foxPack(island, { glb, count = 3, range = 30 } = {}) {
       f.px = x; f.pz = z;
       f.holder.position.set(x, island.heightAt(x, z), z);
       f.view?.update(dt);
+    }
+  };
+  return group;
+}
+
+// Đàn thú nuôi (mèo/gà/chó/vịt) dạo quanh trung tâm đảo, bám đúng cao độ mặt đất
+function farmPack(island, { count = 6, range = 30 } = {}) {
+  const group = new THREE.Group();
+  const kinds = ['cat', 'dog', 'chicken', 'duck'];
+  const animals = [];
+  for (let i = 0; i < count; i++) {
+    const holder = farmAnimal(kinds[i % kinds.length]);
+    group.add(holder);
+    animals.push({ holder, r: 6 + Math.random() * (range - 6), ph: Math.random() * Math.PI * 2, sp: 0.12 + Math.random() * 0.12, px: null, pz: null });
+  }
+  group.userData.tick = (dt, time) => {
+    for (const f of animals) {
+      const a = f.ph + time * f.sp;
+      const x = Math.cos(a) * f.r, z = Math.sin(a) * f.r;
+      if (f.px !== null) f.holder.rotation.y = Math.atan2(x - f.px, z - f.pz);
+      f.px = x; f.pz = z;
+      f.holder.position.set(x, island.heightAt(x, z), z);
     }
   };
   return group;
@@ -373,6 +447,13 @@ export class NatureSystem {
         const pack = foxPack(island, { glb: foxGlb, count: 3, range: Math.min(46, def.radius * 0.09) });
         island.group.add(pack);
         this.groups.push({ obj: pack, island: key });
+      }
+
+      // thú nuôi (mèo/gà/chó/vịt) dạo khắp mọi đảo, trừ đảo nóng
+      if (!isHot) {
+        const farm = farmPack(island, { count: 4 + Math.floor(wRng() * 4), range: Math.min(60, def.radius * 0.12) });
+        island.group.add(farm);
+        this.groups.push({ obj: farm, island: key });
       }
     }
     // chim GLB đậu trên đỉnh đảo bay (mỗi hòn thứ 4 một con)

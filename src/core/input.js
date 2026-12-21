@@ -42,18 +42,22 @@ class Input {
       const name = KEYMAP[e.code];
       if (name) this.holds.delete(name);
     });
-    addEventListener('blur', () => { this.holds.clear(); this.mouseHeld = false; });
+    addEventListener('blur', () => { this.holds.clear(); this.mouseHeld = false; this._downEv = null; this._dragAcc = 0; });
 
     addEventListener('mousedown', e => {
       if (!this.enabled) return;
       if (e.target?.tagName !== 'CANVAS') return;
       if (e.button === 0) {
         this.mouseHeld = true;
-        if (this.onLeftDown) this.onLeftDown(e); // click-to-move: main quyết định đi hay đánh
+        this._downEv = e; this._dragAcc = 0; // click-to-move quyết định khi thả chuột, kéo thì xoay camera
       } else if (e.button === 2) this.rmb = true;
     });
     addEventListener('mouseup', e => {
-      if (e.button === 0) this.mouseHeld = false;
+      if (e.button === 0) {
+        this.mouseHeld = false;
+        if ((this._dragAcc ?? 0) < 6 && this.onLeftDown && this._downEv) this.onLeftDown(this._downEv);
+        this._downEv = null; this._dragAcc = 0;
+      }
       if (e.button === 2) this.rmb = false;
     });
     addEventListener('contextmenu', e => { if (e.target?.tagName === 'CANVAS') e.preventDefault(); });
@@ -61,10 +65,13 @@ class Input {
       if (this.locked) {
         this.mouseDX += e.movementX || 0;
         this.mouseDY += e.movementY || 0;
-      } else if (this.rmb) {
-        // kéo chuột phải không cần khóa chuột: lấy delta clientX/Y
-        this.mouseDX += e.clientX - (this._lx ?? e.clientX);
-        this.mouseDY += e.clientY - (this._ly ?? e.clientY);
+      } else if (this.rmb || this.mouseHeld) {
+        // kéo chuột trái hoặc phải (không cần khóa chuột): xoay camera 360°
+        const dx = e.clientX - (this._lx ?? e.clientX);
+        const dy = e.clientY - (this._ly ?? e.clientY);
+        this.mouseDX += dx;
+        this.mouseDY += dy;
+        if (this.mouseHeld) this._dragAcc = (this._dragAcc ?? 0) + Math.abs(dx) + Math.abs(dy);
       }
       this._lx = e.clientX; this._ly = e.clientY;
     });

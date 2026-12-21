@@ -6,3 +6,6 @@ public/models/**/*.gltf
 public/models/**/*.bin
 _model-backup/
 .tmp/
+android/app/build/
+android/.gradle/
+android/build/

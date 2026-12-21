@@ -1,0 +1,6 @@
+{
+  "appId": "com.thegioituxian.game",
+  "appName": "The Gioi Tu Tien",
+  "webDir": "dist",
+  "android": { "allowMixedContent": false }
+}

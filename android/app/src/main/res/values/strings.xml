@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">The Gioi Tu Tien</string>
+    <string name="title_activity_main">The Gioi Tu Tien</string>
+    <string name="package_name">com.thegioituxian.game</string>
+    <string name="custom_url_scheme">com.thegioituxian.game</string>
+</resources>

@@ -4,6 +4,7 @@ import { buildHumanoid } from '../gfx/humanoid.js';
 import { GltfView } from '../gfx/modelview.js';
 import { vfx } from '../gfx/vfx.js';
 import { input } from '../core/input.js';
+import { net } from '../core/net.js';
 import { sfx } from '../core/audio.js';
 import { statsFor, gainXp, xpNeed, canBreakthrough, breakthroughPill, realmLabel, REALMS } from '../systems/cultivation.js';
 import { ITEMS } from '../systems/items.js';
@@ -196,6 +197,23 @@ export class Player extends Entity {
     this.game.hud.updateBars(this);
   }
 
+  // đổi sang model GLB đầy đủ khi tải ngầm xong — vào world không chờ model ~80MB
+  setHumanModel(gltf, female) {
+    const old = this.view;
+    this.view = new GltfView(gltf, {
+      height: female ? 1.66 : 1.75,
+      animMap: { idle: 'idle', run: 'run', walk: 'walk' },
+      robeColor: this.look?.robeColor,
+      trimColor: this.look?.trimColor,
+      weapon: this.look?.weapon || 'sword'
+    });
+    this.view.group.position.copy(old.group.position);
+    this.view.group.rotation.copy(old.group.rotation);
+    this.game.scene.remove(old.group);
+    this.game.scene.add(this.view.group);
+    this.view.play('idle', 0.01);
+  }
+
   startDodge() {
     if (this.dodgeTimer > 0 || this.skillTimer > 0) return;
     this.dodgeTimer = 0.42;
@@ -224,7 +242,7 @@ export class Player extends Entity {
   moveInput() {
     const cam = this.game.cameraYaw;
     const f = new THREE.Vector3(-Math.sin(cam), 0, -Math.cos(cam));
-    const r = new THREE.Vector3(f.z, 0, -f.x);
+    const r = new THREE.Vector3(-f.z, 0, f.x); // phải màn hình = cross(f, up)
     const v = new THREE.Vector3();
     if (input.down('up')) v.add(f);
     if (input.down('down')) v.sub(f);
@@ -410,19 +428,21 @@ export class Player extends Entity {
     this.attackTimer = next === 3 ? 0.55 : 0.42;
     this.view.play('attack' + next, 0.06);
     sfx('swing');
+    net.sendAttack(next);
     const dmg = this.atk * (next === 3 ? 1.6 : 1) * (1 + this.state.lv * 0.05);
     setTimeout(() => {
       if (this.dead) return;
       vfx.slash(this.pos, this.yaw, { color: 0xcfe4ff, range: 3.4 });
       hitArc(this.game, this, this.pos, this.yaw, 3.4, 110, dmg, 0xcfe4ff);
+      net.pvpArc(this, dmg, 3.4, 110); // đánh trúng người chơi khác trong thế giới chia sẻ
     }, 160);
   }
 
-  takeDamage(amount, fall = false) {
+  takeDamage(amount, fall = false, defFactor = 0.5) {
     if (this.iframes > 0 || this.dead) return;
     const t = performance.now() / 1000;
     const reduced = this.buffs.treasureShield > t ? Math.max(1, Math.floor(amount * 0.5)) : amount;
-    const dmg = super.takeDamage(reduced);
+    const dmg = super.takeDamage(reduced, defFactor);
     this.game.hud.float(this.pos, '-' + dmg, 'player');
     sfx('hurt');
     this.game.hud.updateBars(this);

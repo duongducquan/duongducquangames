@@ -161,8 +161,8 @@ class Engine {
     this.quality = q;
     this.renderer.setPixelRatio(q === 'high' ? Math.min(devicePixelRatio, 1.5) : 1);
     this.renderer.shadowMap.enabled = q === 'high';
-    this.sun.castShadow = q === 'high';
-    this.bloomPass.enabled = this.bloomPref && q === 'high';
+    if (this.sun) this.sun.castShadow = q === 'high';
+    if (this.bloomPass) this.bloomPass.enabled = this.bloomPref && q === 'high';
     this.scene.traverse(o => { if (o.material) o.material.needsUpdate = true; });
   }
 
